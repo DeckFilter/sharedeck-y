@@ -32,6 +32,7 @@ const GameReports = () => {
 				setLoadingSharedeck(false)
 			})
 			getSDHQReview(selectedGame.appId, [
+				"acf.steamos_settings",
 				"acf.optimized_and_recommended_settings.steamos_settings",
 				"link",
 				"acf.optimized_and_recommended_settings.proton_version",

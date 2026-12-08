@@ -3,39 +3,74 @@ import { ShareDeckTable } from "../context"
 import { PanelSection, PanelSectionRow } from "@decky/ui"
 import React from "react"
 
+type SteamOSSettings = {
+	fps_cap?: string | number | null
+	fps_refresh_rate?: string | number | null
+	half_rate_shading?: boolean | null
+	tdp_limit?: string | number | null
+	scaling_filter?: string | null
+	gpu_clock_frequency?: string | number | null
+}
+
+type ReviewSettings = {
+	proton_version?: string | null
+	game_settings?: string | null
+	projected_battery_usage_and_temperature?: {
+		wattage?: string | null
+		gameplay_time?: string | null
+	} | null
+}
+
+type SteamDeckProfile = SteamOSSettings & ReviewSettings & { device?: string | null }
+
 export type SDHQReport = {
 	link: string
 	excerpt: {
 		rendered: string
 	}
-	acf: {
-		sdhq_rating: string
-		optimized_and_recommended_settings: {
-			steamos_settings: {
-				fps_cap: string
-				fps_refresh_rate: number
-				half_rate_shading: boolean
-				tdp_limit: string
-				scaling_filter: string
-				gpu_clock_frequency: string
-			}
-			proton_version: string
-			game_settings: string
-			projected_battery_usage_and_temperature: {
-				wattage: string
-				temperatures: string
-				gameplay_time: string
-			}
-		}
+	acf?: {
+		sdhq_rating?: string | number | null
+		steamos_settings?: { steamos_setting?: SteamDeckProfile | null }[] | null
+		optimized_and_recommended_settings?: (ReviewSettings & { steamos_settings?: SteamOSSettings | null }) | null
 	}
 }
 
+function getSteamDeckProfile(report: SDHQReport): SteamDeckProfile | undefined {
+	const profiles = report.acf?.steamos_settings
+	if (Array.isArray(profiles)) {
+		for (const row of profiles) {
+			const profile = row?.steamos_setting
+			if (profile?.device?.trim().toLowerCase() === "steam deck") return profile
+		}
+	}
+
+	const legacy = report.acf?.optimized_and_recommended_settings
+	if (!legacy) return undefined
+	const { steamos_settings, ...details } = legacy
+	return { ...steamos_settings, ...details }
+}
+
+function hasValue(value: unknown) {
+	return value != null && value !== ""
+}
+
+function ratingLabel(report: SDHQReport) {
+	const rating = report.acf?.sdhq_rating
+	return hasValue(rating) ? `${rating}★` : ""
+}
+
 export function SDHQReportElement({ report }: { report: SDHQReport }) {
-	let tables = [getSteamosTable(report), ...getGameSettingsTables(report)]
+	const profile = getSteamDeckProfile(report)
+	const battery = profile?.projected_battery_usage_and_temperature
+	const title = [ratingLabel(report), profile?.fps_cap, battery?.gameplay_time, battery?.wattage]
+		.filter(hasValue).join(" | ")
+	const steamOS = profile && getSteamosTable(profile)
+	const gameTables = profile?.game_settings ? getGameSettingsTables(profile.game_settings) : []
 
 	return (
-		<PanelSection title={sdhqHeaderString(report)}>
-			{tables.map((t) => (
+		<PanelSection title={title || "SteamDeckHQ Review"}>
+			{steamOS && steamOS.rows.length > 0 && <Table tableObject={steamOS} />}
+			{gameTables.map((t) => (
 				<Table tableObject={t} />
 			))}
 			<div style={{ height: "10px" }} />
@@ -46,35 +81,23 @@ export function SDHQReportElement({ report }: { report: SDHQReport }) {
 	)
 }
 
-const sdhqHeaderString = (report: SDHQReport) =>
-	`${report.acf.sdhq_rating}★ | ${report.acf.optimized_and_recommended_settings.steamos_settings.fps_cap} | ${report.acf.optimized_and_recommended_settings.projected_battery_usage_and_temperature.gameplay_time} | ${report.acf.optimized_and_recommended_settings.projected_battery_usage_and_temperature.wattage}`
+export function SDHQHeader({ report }: { report: SDHQReport }) {
+	const profile = getSteamDeckProfile(report)
+	const battery = profile?.projected_battery_usage_and_temperature
+	const fps = profile?.fps_cap
+	const summary = [battery?.wattage, hasValue(fps) ? `${fps} fps` : "", battery?.gameplay_time]
+		.filter(hasValue).join(" | ")
+	const rating = ratingLabel(report)
 
-export const SDHQHeader = ({ report }: { report: SDHQReport }) => (
-	<React.Fragment>
-		{" "}
-		{report.acf.sdhq_rating}★ |{" "}
-		<small>
-			{
-				report.acf.optimized_and_recommended_settings
-					.projected_battery_usage_and_temperature.wattage
-			}
-			{" | "}
-			{
-				report.acf.optimized_and_recommended_settings.steamos_settings
-					.fps_cap
-			}
-			{" fps | "}
-			{
-				report.acf.optimized_and_recommended_settings
-					.projected_battery_usage_and_temperature.gameplay_time
-			}
-		</small>
-	</React.Fragment>
-)
+	if (!summary) return <>{rating || "View review"}</>
+	return (
+		<React.Fragment>
+			{rating && `${rating} | `}<small>{summary}</small>
+		</React.Fragment>
+	)
+}
 
-function getSteamosTable(report: SDHQReport): ShareDeckTable {
-	const settings =
-		report.acf.optimized_and_recommended_settings.steamos_settings
+function getSteamosTable(settings: SteamDeckProfile): ShareDeckTable {
 	return {
 		title: "SteamOS Settings",
 		rows: [
@@ -88,7 +111,7 @@ function getSteamosTable(report: SDHQReport): ShareDeckTable {
 			},
 			{
 				label: "Half-Rate Shading",
-				value: settings.half_rate_shading ? "Yes" : "No",
+				value: settings.half_rate_shading == null ? null : settings.half_rate_shading ? "Yes" : "No",
 			},
 			{
 				label: "TDP Limit",
@@ -104,10 +127,9 @@ function getSteamosTable(report: SDHQReport): ShareDeckTable {
 			},
 			{
 				label: "Proton Version",
-				value: report.acf.optimized_and_recommended_settings
-					.proton_version,
+				value: settings.proton_version,
 			},
-		],
+		].filter(row => hasValue(row.value)),
 	}
 }
 
@@ -119,10 +141,8 @@ function removeHTMLTags(html: string) {
 	return tempDivElement.textContent || tempDivElement.innerText || ""
 }
 
-function getGameSettingsTables(report: SDHQReport): ShareDeckTable[] {
-	const gameSettings = removeHTMLTags(
-		report.acf.optimized_and_recommended_settings.game_settings
-	)
+function getGameSettingsTables(html: string): ShareDeckTable[] {
+	const gameSettings = removeHTMLTags(html)
 	let result = []
 	let currentTable: ShareDeckTable = { title: "Game Settings", rows: [] }
 	for (const line of gameSettings.split("\n")) {
