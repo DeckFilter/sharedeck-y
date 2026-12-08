@@ -1,11 +1,11 @@
 {
 	"name": "DeckSettings",
-	"author": "davocarli",
+	"author": "DeckFilter, davocarli",
 	"flags": [],
 	"api_version": 1,
 	"publish": {
 		"tags": ["utility", "settings", "battery", "ShareDeck", "performance"],
 		"description": "Plugin to browse recommended Steam Deck game settings from ShareDeck and SteamDeckHQ.",
-		"image": "https://github.com/davocarli/sharedeck-y/blob/main/screenshots/003_sharedeck_report.png?raw=true"
+		"image": "https://raw.githubusercontent.com/DeckFilter/sharedeck-y/main/screenshots/003_sharedeck_report.png"
 	}
 }
