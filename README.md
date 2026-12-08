@@ -1,10 +1,11 @@
-# DeckSettingsEX
+# DeckSettings
 
 ## Description
 
 A Decky Plugin for browsing recommended Steam Deck game settings from [ShareDeck](https://sharedeck.games) and [SteamDeckHQ](https://steamdeckhq.com/)
 
-This is a fork of @davocarli's [DeckSettings](https://github.com/davocarli/sharedeck-y) plugin with updates to support the latest versions of Decky.
+> [!IMPORTANT]  
+> This is a fork of @davocarli's [DeckSettings](https://github.com/davocarli/sharedeck-y) plugin with updates to support the latest versions of Decky.
 
 Allows you to see the recommended settings, and supports sending notifications when you open a game that has reported settings.
 
