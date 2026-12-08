@@ -1,10 +1,9 @@
+import { fetchNoCors, toaster } from "@decky/api"
 import {
 	Navigation,
 	QuickAccessTab,
-	ServerAPI,
-	SideMenu,
 	staticClasses,
-} from "decky-frontend-lib"
+} from "@decky/ui"
 
 import sdhqlogo from "../assets/sdhqlogo.jpg"
 import sharedecklogo from "../assets/sharedecklogo.png"
@@ -12,17 +11,15 @@ import { SDHQ_REPORT_ENDPOINT, SHAREDECK_REPORT_ENDPOINT } from "./constants"
 import { PluginSettings, Report, ReportInterface } from "./context"
 import { SDHQReport } from "./pages/sdhqReport"
 
-export const getReports = async (
-	appId: number | string,
-	serverApi: ServerAPI
-) => {
+export const getReports = async (appId: number | string) => {
 	const url = SHAREDECK_REPORT_ENDPOINT.replaceAll("${appid}", `${appId}`)
-	const res = await serverApi.fetchNoCors<{ body: string }>(url, {
+	const res = await fetchNoCors(url, {
 		method: "GET",
-	})
+		cache: "no-store",
+	}).catch(() => null)
 
-	if (res.success) {
-		const reports = JSON.parse(res.result.body) as ReportInterface[]
+	if (res) {
+		const reports = await res.json() as ReportInterface[]
 		return reports.map((reportData) => new Report(reportData))
 	} else {
 		return []
@@ -31,22 +28,22 @@ export const getReports = async (
 
 export const getSDHQReview = async (
 	appId: number | string,
-	serverApi: ServerAPI,
 	fields: string[]
 ) => {
 	const url = SDHQ_REPORT_ENDPOINT.replaceAll("${appid}", `${appId}`)
 	const fieldsParam = `&_fields=${fields.join()}`
 
-	const res = await serverApi.fetchNoCors<{ body: string }>(
+	const res = await fetchNoCors(
 		`${url}${fieldsParam}`,
 		{
 			headers: { "User-Agent": "PostmanRuntime/7.30.0" },
 			method: "GET",
+			cache: "no-store",
 		}
-	)
+	).catch(() => null)
 
-	if (res.success) {
-		const reports = JSON.parse(res.result.body) as Partial<SDHQReport>[]
+	if (res) {
+		const reports = await res.json() as Partial<SDHQReport>[]
 		if (reports.length > 0) return reports[0]
 	}
 	return null
@@ -72,8 +69,8 @@ export const getSettings = (): PluginSettings => {
 	})
 }
 
-const sendToast = (serverApi: ServerAPI, title: string, img: string) => {
-	serverApi.toaster.toast({
+const sendToast = (title: string, img: string) => {
+	toaster.toast({
 		title: title,
 		body: "Open DeckSettings Plugin for details...",
 		className: staticClasses.FullHeight,
@@ -89,10 +86,10 @@ const sendToast = (serverApi: ServerAPI, title: string, img: string) => {
 	})
 }
 
-export const sendShareDeckToast = (serverApi: ServerAPI) => {
-	sendToast(serverApi, "ShareDeck Reports Available", sharedecklogo)
+export const sendShareDeckToast = () => {
+	sendToast("ShareDeck Reports Available", sharedecklogo)
 }
 
-export const sendSDHQToast = (serverApi: ServerAPI) => {
-	sendToast(serverApi, "SteamDeckHQ Review Available", sdhqlogo)
+export const sendSDHQToast = () => {
+	sendToast("SteamDeckHQ Review Available", sdhqlogo)
 }

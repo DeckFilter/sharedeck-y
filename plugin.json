@@ -2,6 +2,7 @@
 	"name": "DeckSettings",
 	"author": "davocarli",
 	"flags": [],
+	"api_version": 1,
 	"publish": {
 		"tags": ["utility", "settings", "battery", "ShareDeck", "performance"],
 		"description": "Plugin to browse recommended Steam Deck game settings from ShareDeck and SteamDeckHQ.",

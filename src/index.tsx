@@ -1,5 +1,6 @@
-import { definePlugin, ServerAPI, staticClasses } from "decky-frontend-lib"
-import { useContext, useEffect } from "react"
+import { definePlugin } from "@decky/api"
+import { staticClasses } from "@decky/ui"
+import { useContext } from "react"
 import { FaCogs } from "react-icons/fa"
 
 import { ShareDeckContext, ShareDeckProvider } from "./context"
@@ -20,15 +21,10 @@ import {
 // 	//@ts-ignore
 // 	window.DeckyPluginLoader?.unloadPlugin("ShareDeck-y")
 
-const ShareDecky = ({ serverApi }: { serverApi: ServerAPI }) => {
+const ShareDecky = () => {
 	// removePlugin("ShareDeck-y")
 
-	const { selectedGame, showSettings, setServerApi } =
-		useContext(ShareDeckContext)
-
-	useEffect(() => {
-		setServerApi(serverApi)
-	})
+	const { selectedGame, showSettings } = useContext(ShareDeckContext)
 
 	if (showSettings) return <SettingsPage />
 
@@ -37,7 +33,7 @@ const ShareDecky = ({ serverApi }: { serverApi: ServerAPI }) => {
 	return <GameReports />
 }
 
-export default definePlugin((serverApi: ServerAPI) => {
+export default definePlugin(() => {
 	const onGameChange =
 		SteamClient.GameSessions.RegisterForAppLifetimeNotifications(
 			// Using GameSessions.Register... because Apps.RegisterForGameActionStart
@@ -63,22 +59,23 @@ export default definePlugin((serverApi: ServerAPI) => {
 
 				// Send toasts
 				if (userSettings.showShareDeckToasts)
-					getReports(appId, serverApi).then((reports) => {
-						if (reports.length > 0) sendShareDeckToast(serverApi)
+					getReports(appId).then((reports) => {
+						if (reports.length > 0) sendShareDeckToast()
 					})
 
 				if (userSettings.showSDHQToasts)
-					getSDHQReview(appId, serverApi, ["none"]).then((review) => {
-						if (review !== null) sendSDHQToast(serverApi)
+					getSDHQReview(appId, ["none"]).then((review) => {
+						if (review !== null) sendSDHQToast()
 					})
 			}
 		)
 
 	return {
-		title: <div className={staticClasses.Title}>DeckSettings</div>,
+		name: "DeckSettings",
+		titleView: <div className={staticClasses.Title}>DeckSettings</div>,
 		content: (
 			<ShareDeckProvider>
-				<ShareDecky serverApi={serverApi} />
+				<ShareDecky />
 			</ShareDeckProvider>
 		),
 		icon: <FaCogs />,

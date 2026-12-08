@@ -4,8 +4,7 @@ import {
 	PanelSection,
 	PanelSectionRow,
 	Router,
-	ServerAPI,
-} from "decky-frontend-lib"
+} from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
 
 import BackButton from "../components/backButton"
@@ -17,8 +16,7 @@ import { ReportElement } from "./reportElement"
 import { SDHQHeader, SDHQReport, SDHQReportElement } from "./sdhqReport"
 
 const GameReports = () => {
-	const { selectedGame, setSelectedGame, serverApi } =
-		useContext(ShareDeckContext)
+	const { selectedGame, setSelectedGame } = useContext(ShareDeckContext)
 	const [loadingSharedeck, setLoadingSharedeck] = useState(true)
 	const [loadingSDHQ, setLoadingSDHQ] = useState(true)
 	const [sdhqReport, setSdhqReport] = useState<SDHQReport | null>(null)
@@ -28,13 +26,12 @@ const GameReports = () => {
 	const ref = scrollableRef()
 
 	useEffect(() => {
-		if (!serverApi) return
 		if (typeof selectedGame?.appId === "number") {
-			getReports(selectedGame.appId, serverApi).then((res) => {
+			getReports(selectedGame.appId).then((res) => {
 				if (res !== undefined) setReports(res)
 				setLoadingSharedeck(false)
 			})
-			getSDHQReview(selectedGame.appId, serverApi, [
+			getSDHQReview(selectedGame.appId, [
 				"acf.optimized_and_recommended_settings.steamos_settings",
 				"link",
 				"acf.optimized_and_recommended_settings.proton_version",

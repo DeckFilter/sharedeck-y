@@ -3,7 +3,7 @@ import {
 	PanelSection,
 	PanelSectionRow,
 	Router,
-} from "decky-frontend-lib"
+} from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
 
 import LoadingPanel from "../components/loadingPanel"
@@ -21,7 +21,7 @@ const getInstalledGames = async () =>
 				if (!ignoreSteam.includes(app.nAppID)) {
 					if (
 						!runningGame &&
-						currentRunningGame?.appid == app.nAppID.toString()
+						currentRunningGame?.appid == app.nAppID
 					)
 						runningGame = {
 							title: app.strAppName,
@@ -51,7 +51,7 @@ const getAllGames = async () => {
 		if (!ignoreSteam.includes(app.appid)) {
 			if (
 				!runningGame &&
-				currentRunningGame?.appid == app.appid.toString()
+				currentRunningGame?.appid == app.appid
 			)
 				runningGame = {
 					title: app.display_name,

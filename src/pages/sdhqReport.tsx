@@ -1,6 +1,6 @@
 import { Table } from "./reportElement"
 import { ShareDeckTable } from "../context"
-import { PanelSection, PanelSectionRow } from "decky-frontend-lib"
+import { PanelSection, PanelSectionRow } from "@decky/ui"
 import React from "react"
 
 export type SDHQReport = {
