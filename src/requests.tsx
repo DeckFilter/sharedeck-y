@@ -18,7 +18,7 @@ export const getReports = async (appId: number | string) => {
 		cache: "no-store",
 	}).catch(() => null)
 
-	if (res) {
+	if (res?.ok) {
 		const reports = await res.json() as ReportInterface[]
 		return reports.map((reportData) => new Report(reportData))
 	} else {
@@ -42,7 +42,7 @@ export const getSDHQReview = async (
 		}
 	).catch(() => null)
 
-	if (res) {
+	if (res?.ok) {
 		const reports = await res.json() as Partial<SDHQReport>[]
 		if (reports.length > 0) return reports[0]
 	}
