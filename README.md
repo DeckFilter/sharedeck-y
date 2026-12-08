@@ -1,5 +1,10 @@
 # DeckSettings
 
+[![Original repository downloads](https://img.shields.io/github/downloads/davocarli/sharedeck-y/total?label=upstream%20downloads)](https://github.com/davocarli/sharedeck-y/releases)
+[![Fork downloads](https://img.shields.io/github/downloads/DeckFilter/sharedeck-y/total?label=fork%20downloads)](https://github.com/DeckFilter/sharedeck-y/releases)
+[![Latest release downloads](https://img.shields.io/github/downloads/DeckFilter/sharedeck-y/latest/total?label=latest%20downloads)](https://github.com/DeckFilter/sharedeck-y/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/DeckFilter/sharedeck-y)](https://github.com/DeckFilter/sharedeck-y/releases/latest)
+
 ## Description
 
 A Decky Plugin for browsing recommended Steam Deck game settings from [ShareDeck](https://sharedeck.games) and [SteamDeckHQ](https://steamdeckhq.com/)
