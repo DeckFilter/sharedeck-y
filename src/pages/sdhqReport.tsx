@@ -142,24 +142,24 @@ function removeHTMLTags(html: string) {
 }
 
 function getGameSettingsTables(html: string): ShareDeckTable[] {
-	const gameSettings = removeHTMLTags(html)
+	const lines = removeHTMLTags(html).split("\n").map(line => line.trim()).filter(Boolean)
+	if (lines.length === 0) return []
+
 	let result = []
 	let currentTable: ShareDeckTable = { title: "Game Settings", rows: [] }
-	for (const line of gameSettings.split("\n")) {
-		if (line.length === 0) continue
-
-		const parts = line.split(":")
-
-		if (parts.length === 1 || !/\S/.test(parts[1])) {
+	for (const line of lines) {
+		const [label, ...valueParts] = line.split(":")
+		const value = valueParts.join(":").trim()
+		if (!value) {
 			if (
 				currentTable.title !== "Game Settings" ||
 				currentTable.rows.length > 0
 			) {
 				result.push(Object.assign({}, currentTable))
 			}
-			currentTable = { title: `Game Settings - ${parts[0]}`, rows: [] }
+			currentTable = { title: `Game Settings - ${label}`, rows: [] }
 		} else {
-			currentTable.rows.push({ label: parts[0], value: parts[1] })
+			currentTable.rows.push({ label, value })
 		}
 	}
 	result.push(currentTable)
