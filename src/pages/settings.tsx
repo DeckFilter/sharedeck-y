@@ -4,9 +4,9 @@ import {
 	PanelSectionRow,
 	ToggleField,
 } from "@decky/ui"
-import React, { useContext, useState } from "react"
+import { useContext, useState } from "react"
 
-import BackButton from "../components/backButton"
+import Subpage from "../components/subpage"
 import { PluginSettings, ShareDeckContext } from "../context"
 import { getSettings, sendSDHQToast, sendShareDeckToast } from "../requests"
 
@@ -29,9 +29,7 @@ const SettingsPage = () => {
 	}
 
 	return (
-		<React.Fragment>
-			<BackButton onClick={() => setShowSettings(false)} />
-
+		<Subpage onBack={() => setShowSettings(false)}>
 			<PanelSection title="Settings">
 				<PanelSectionRow>
 					<ToggleField
@@ -73,7 +71,7 @@ const SettingsPage = () => {
 					</ButtonItem>
 				</PanelSectionRow>
 			</PanelSection>
-		</React.Fragment>
+		</Subpage>
 	)
 }
 

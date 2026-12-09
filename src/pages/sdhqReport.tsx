@@ -1,6 +1,6 @@
-import { Table } from "./reportElement"
+import { ReportText, Table } from "./reportElement"
 import { ShareDeckTable } from "../context"
-import { PanelSection, PanelSectionRow } from "@decky/ui"
+import { PanelSection } from "@decky/ui"
 import React from "react"
 
 type SteamOSSettings = {
@@ -68,16 +68,22 @@ export function SDHQReportElement({ report }: { report: SDHQReport }) {
 	const gameTables = profile?.game_settings ? getGameSettingsTables(profile.game_settings) : []
 
 	return (
-		<PanelSection title={title || "SteamDeckHQ Review"}>
+		<>
+			<PanelSection>
+				<ReportText text={title || "SteamDeckHQ Review"} />
+			</PanelSection>
 			{steamOS && steamOS.rows.length > 0 && <Table tableObject={steamOS} />}
-			{gameTables.map((t) => (
-				<Table tableObject={t} />
+			{gameTables.map((table, index) => table.rows.length > 0 ? (
+				<Table key={index} tableObject={table} />
+			) : (
+				<PanelSection key={index}>
+					<ReportText text={table.title} />
+				</PanelSection>
 			))}
-			<div style={{ height: "10px" }} />
-			<PanelSectionRow>
-				{removeHTMLTags(report.excerpt.rendered).replaceAll("[…]", "…")}
-			</PanelSectionRow>
-		</PanelSection>
+			<PanelSection>
+				<ReportText text={removeHTMLTags(report.excerpt.rendered).replaceAll("[…]", "…")} />
+			</PanelSection>
+		</>
 	)
 }
 

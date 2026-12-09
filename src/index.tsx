@@ -1,5 +1,4 @@
 import { definePlugin } from "@decky/api"
-import { staticClasses } from "@decky/ui"
 import { useContext } from "react"
 import { FaCogs } from "react-icons/fa"
 
@@ -72,7 +71,7 @@ export default definePlugin(() => {
 
 	return {
 		name: "DeckSettings",
-		titleView: <div className={staticClasses.Title}>DeckSettings</div>,
+		titleView: <div>DeckSettings</div>,
 		content: (
 			<ShareDeckProvider>
 				<ShareDecky />

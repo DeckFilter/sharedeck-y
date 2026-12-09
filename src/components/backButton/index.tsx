@@ -1,27 +1,17 @@
-import { DialogButton, PanelSectionRow } from "@decky/ui"
+import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui"
 
 type BackButtonProps = {
 	onClick: () => void
 }
 
 const BackButton = ({ onClick }: BackButtonProps) => (
-	<PanelSectionRow>
-		<div
-			style={{
-				display: "flex",
-				justifyContent: "space-between",
-				marginBottom: "5px",
-			}}
-		>
-			<DialogButton
-				style={{ maxWidth: "32%", flexGrow: 1 }}
-				onClick={onClick}
-			>
+	<PanelSection>
+		<PanelSectionRow>
+			<ButtonItem layout="below" onClick={onClick}>
 				Back
-			</DialogButton>
-			<div />
-		</div>
-	</PanelSectionRow>
+			</ButtonItem>
+		</PanelSectionRow>
+	</PanelSection>
 )
 
 export default BackButton

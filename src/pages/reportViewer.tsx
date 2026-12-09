@@ -1,5 +1,6 @@
 import {
 	ButtonItem,
+	Field,
 	Navigation,
 	PanelSection,
 	PanelSectionRow,
@@ -7,12 +8,11 @@ import {
 } from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
 
-import BackButton from "../components/backButton"
+import Subpage from "../components/subpage"
 import LoadingPanel from "../components/loadingPanel"
-import { Scrollable, scrollableRef, ScrollArea } from "../components/Scrollable"
 import { Report, ShareDeckContext } from "../context"
 import { getReports, getSDHQReview } from "../requests"
-import { ReportElement } from "./reportElement"
+import { ReportElement, ReportText } from "./reportElement"
 import { SDHQHeader, SDHQReport, SDHQReportElement } from "./sdhqReport"
 
 const GameReports = () => {
@@ -23,7 +23,7 @@ const GameReports = () => {
 	const [reports, setReports] = useState<Report[]>([])
 	const [selectedReport, setSelectedReport] = useState<Report | null>(null)
 	const [selectedSDHQ, setSelectedSDHQ] = useState(false)
-	const ref = scrollableRef()
+	const gameTitle = <PanelSection title={selectedGame?.title} />
 
 	useEffect(() => {
 		if (typeof selectedGame?.appId === "number") {
@@ -51,59 +51,44 @@ const GameReports = () => {
 
 	if (loadingSharedeck || loadingSDHQ)
 		return (
-			<div>
-				<BackButton onClick={() => setSelectedGame(null)} />
-				<LoadingPanel />
-			</div>
+			<Subpage key="loading" onBack={() => setSelectedGame(null)}>
+				<Field focusable padding="none" bottomSeparator="none">
+					<LoadingPanel />
+				</Field>
+			</Subpage>
 		)
 
 	if (selectedReport) {
 		return (
-			<div>
-				<BackButton onClick={() => setSelectedReport(null)} />
-				<Scrollable ref={ref}>
-					<ScrollArea scrollable={ref}>
-						<PanelSection
-							title={selectedGame?.title}
-						></PanelSection>
-						<ReportElement report={selectedReport} />
-					</ScrollArea>
-				</Scrollable>
-			</div>
+			<Subpage key="sharedeck" onBack={() => setSelectedReport(null)}>
+				{gameTitle}
+				<ReportElement report={selectedReport} />
+			</Subpage>
 		)
 	}
 
 	if (selectedSDHQ) {
 		return (
-			<div>
-				<BackButton onClick={() => setSelectedSDHQ(false)} />
-				<Scrollable ref={ref}>
-					<ScrollArea scrollable={ref}>
-						<SDHQReportElement report={sdhqReport!} />
-					</ScrollArea>
-					<PanelSection>
-						<PanelSectionRow>
-							<ButtonItem
-								layout="below"
-								onClick={() => openWeb(sdhqReport!.link)}
-							>
-								Open in SteamDeckHQ
-							</ButtonItem>
-						</PanelSectionRow>
-					</PanelSection>
-				</Scrollable>
-			</div>
+			<Subpage key="sdhq" onBack={() => setSelectedSDHQ(false)}>
+				{gameTitle}
+				<SDHQReportElement report={sdhqReport!} />
+				<PanelSection>
+					<PanelSectionRow>
+						<ButtonItem
+							layout="below"
+							onClick={() => openWeb(sdhqReport!.link)}
+						>
+							Open in SteamDeckHQ
+						</ButtonItem>
+					</PanelSectionRow>
+				</PanelSection>
+			</Subpage>
 		)
 	}
 
 	return (
-		<div>
-			<BackButton onClick={() => setSelectedGame(null)} />
-			<PanelSectionRow>
-				<h2 style={{ marginBottom: "0px", marginTop: "-12px" }}>
-					{selectedGame?.title}
-				</h2>
-			</PanelSectionRow>
+		<Subpage onBack={() => setSelectedGame(null)}>
+			{gameTitle}
 			{sdhqReport ? (
 				<PanelSection title="SteamDeckHQ">
 					<PanelSectionRow>
@@ -131,11 +116,12 @@ const GameReports = () => {
 						</ButtonItem>
 					</PanelSectionRow>
 				))}
-				<PanelSectionRow>
-					{reports.length === 0
+				<ReportText
+					text={reports.length === 0
 						? "No ShareDeck Reports were found for this game. Maybe you can add one? Check out https://sharedeck.games"
 						: "Using your own configuration? Share it at https://sharedeck.games"}
-					{/* <ButtonItem
+				/>
+				{/* <ButtonItem
 						onClick={() =>
 							openWeb(
 								SHAREDECK_NEW_REPORT_URL.replaceAll(
@@ -153,9 +139,8 @@ const GameReports = () => {
 					>
 						Submit Report
 					</ButtonItem> */}
-				</PanelSectionRow>
 			</PanelSection>
-		</div>
+		</Subpage>
 	)
 
 	return <div></div>

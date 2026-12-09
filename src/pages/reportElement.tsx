@@ -1,81 +1,47 @@
-import { ReactElement } from "react"
-import {
-	PanelSection,
-	gamepadDialogClasses,
-	joinClassNames,
-	PanelSectionRow,
-} from "@decky/ui"
+import { Field, PanelSection, PanelSectionRow } from "@decky/ui"
 import { Report, ShareDeckTable } from "../context"
 
-const FieldWithSeparator = joinClassNames(
-	gamepadDialogClasses.Field,
-	gamepadDialogClasses.WithBottomSeparatorStandard
-)
-
-export function TableItem({
-	label,
-	value,
-}: {
-	label: string
-	value: string
-}): ReactElement {
-	return (
-		<div className={FieldWithSeparator}>
-			<div
-				style={{
-					alignItems: "center",
-					justifyContent: "space-between",
-				}}
-				className={gamepadDialogClasses.FieldLabelRow}
-			>
-				<div
-					style={{ flexGrow: 0 }}
-					className={gamepadDialogClasses.FieldLabel}
-				>
-					{`${label}`}
-				</div>
-				<div
-					style={{ textAlign: "right" }}
-					className={gamepadDialogClasses.FieldChildrenInner}
-				>
-					{`${value}`}
-				</div>
-			</div>
-		</div>
-	)
-}
-
-export function Table({
-	tableObject,
-}: {
-	tableObject: ShareDeckTable
-}): ReactElement {
-	let items = []
-	// @ts-ignore
-	for (const row of tableObject.rows) {
-		items.push(TableItem({ label: row.label, value: row.value }))
-	}
-	return (
-		<PanelSectionRow>
-			{`${tableObject.title}`}
-			{items}
+export function ReportText({ text }: { text?: string | null }) {
+	if (!text) return null
+	const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+	return lines.map((line, index) => (
+		<PanelSectionRow key={index}>
+			<Field focusable childrenLayout="below">
+				<span style={{ display: "block", overflowWrap: "anywhere" }}>{line}</span>
+			</Field>
 		</PanelSectionRow>
+	))
+}
+
+export function Table({ tableObject }: { tableObject: ShareDeckTable }) {
+	return (
+		<PanelSection title={tableObject.title}>
+			{tableObject.rows.map((row, index) => (
+				<PanelSectionRow key={index}>
+					<Field focusable label={row.label} inlineWrap="keep-inline">
+						<span style={{ display: "block", overflowWrap: "anywhere", textAlign: "right" }}>
+							{row.value}
+						</span>
+					</Field>
+				</PanelSectionRow>
+			))}
+		</PanelSection>
 	)
 }
 
-export function ReportElement({ report }: { report: Report }): ReactElement {
-	let tables = []
-	let reportTables = report.tables
-	for (var i = 0; i < report.tables.length; i++) {
-		tables.push(Table({ tableObject: reportTables[i] }))
-	}
+export function ReportElement({ report }: { report: Report }) {
 	return (
-		<PanelSection title={report.header}>
-			<PanelSectionRow>{report.note}</PanelSectionRow>
-			{tables}
-			<div className={gamepadDialogClasses.FieldDescription}>
-				{`Reported by: ${report.user?.personaname}`}
-			</div>
-		</PanelSection>
+		<>
+			<PanelSection>
+				<ReportText text={report.header} />
+				<ReportText text={report.note} />
+			</PanelSection>
+			{report.tables.map(table => <Table key={table.title} tableObject={table} />)}
+			{report.user?.personaname && (
+				<PanelSection>
+					<ReportText text={`Reported by: ${report.user.personaname}`} />
+				</PanelSection>
+			)}
+		</>
 	)
 }
