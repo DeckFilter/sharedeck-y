@@ -1,6 +1,5 @@
 import {
 	ButtonItem,
-	Field,
 	Navigation,
 	PanelSection,
 	PanelSectionRow,
@@ -8,8 +7,8 @@ import {
 } from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
 
-import Subpage from "../components/subpage"
 import LoadingPanel from "../components/loadingPanel"
+import Subpage from "../components/subpage"
 import { Report, ShareDeckContext } from "../context"
 import { getReports, getSDHQReview } from "../requests"
 import { ReportElement, ReportText } from "./reportElement"
@@ -24,6 +23,7 @@ const GameReports = () => {
 	const [reports, setReports] = useState<Report[]>([])
 	const [selectedReport, setSelectedReport] = useState<Report | null>(null)
 	const [selectedSDHQ, setSelectedSDHQ] = useState(false)
+	const loadingReports = loadingSharedeck || loadingSDHQ
 
 	useEffect(() => {
 		if (typeof selectedGame?.appId === "number") {
@@ -48,15 +48,6 @@ const GameReports = () => {
 			setLoadingSDHQ(false)
 		}
 	}, [selectedGame])
-
-	if (loadingSharedeck || loadingSDHQ)
-		return (
-			<Subpage key="loading" onBack={() => setSelectedGame(null)}>
-				<Field focusable padding="none" bottomSeparator="none">
-					<LoadingPanel />
-				</Field>
-			</Subpage>
-		)
 
 	if (selectedReport) {
 		return (
@@ -89,7 +80,8 @@ const GameReports = () => {
 	return (
 		<Subpage onBack={() => setSelectedGame(null)}>
 			{selectedGame && <GameBanner key={selectedGame.appId} {...selectedGame} />}
-			{sdhqReport ? (
+			{loadingReports && <LoadingPanel title="Reports" />}
+			{!loadingReports && sdhqReport && (
 				<PanelSection title="SteamDeckHQ">
 					<PanelSectionRow>
 						<ButtonItem
@@ -100,46 +92,48 @@ const GameReports = () => {
 						</ButtonItem>
 					</PanelSectionRow>
 				</PanelSection>
-			) : null}
-			<PanelSection title="ShareDeck Reports">
-				{reports.map((report) => (
-					<PanelSectionRow>
-						<ButtonItem
-							layout="below"
-							onClick={() => setSelectedReport(report)}
-						>
-							{report.playtime} |{" "}
-							<small>
-								{report.power_draw}w | {report.fps} |{" "}
-								{report.graphics_preset}
-							</small>
-						</ButtonItem>
-					</PanelSectionRow>
-				))}
-				<ReportText
-					text={reports.length === 0
-						? "No ShareDeck Reports were found for this game. Maybe you can add one? Check out https://sharedeck.games"
-						: "Using your own configuration? Share it at https://sharedeck.games"}
-				/>
-				{/* <ButtonItem
-						onClick={() =>
-							openWeb(
-								SHAREDECK_NEW_REPORT_URL.replaceAll(
-									"${appid}",
-									selectedGame?.appId?.toString() || ""
+			)}
+			{!loadingReports && (
+				<PanelSection title="ShareDeck Reports">
+					{reports.map((report) => (
+						<PanelSectionRow>
+							<ButtonItem
+								layout="below"
+								onClick={() => setSelectedReport(report)}
+							>
+								{report.playtime} |{" "}
+								<small>
+									{report.power_draw}w | {report.fps} |{" "}
+									{report.graphics_preset}
+								</small>
+							</ButtonItem>
+						</PanelSectionRow>
+					))}
+					<ReportText
+						text={reports.length === 0
+							? "No ShareDeck Reports were found for this game. Maybe you can add one? Check out https://sharedeck.games"
+							: "Using your own configuration? Share it at https://sharedeck.games"}
+					/>
+					{/* <ButtonItem
+							onClick={() =>
+								openWeb(
+									SHAREDECK_NEW_REPORT_URL.replaceAll(
+										"${appid}",
+										selectedGame?.appId?.toString() || ""
+									)
 								)
-							)
-						}
-						layout="below"
-						label={
-							reports.length === 0
-								? "No Reports were found for this game. Maybe you can add one?"
-								: "Using your own configuration? Share it here!"
-						}
-					>
-						Submit Report
-					</ButtonItem> */}
-			</PanelSection>
+							}
+							layout="below"
+							label={
+								reports.length === 0
+									? "No Reports were found for this game. Maybe you can add one?"
+									: "Using your own configuration? Share it here!"
+							}
+						>
+							Submit Report
+						</ButtonItem> */}
+				</PanelSection>
+			)}
 		</Subpage>
 	)
 

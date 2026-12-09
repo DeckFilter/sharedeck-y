@@ -5,7 +5,6 @@ import { FaCogs } from "react-icons/fa"
 import { ShareDeckContext, ShareDeckProvider } from "./context"
 import GamePicker from "./pages/gamePicker"
 import GameReports from "./pages/reportViewer"
-import SettingsPage from "./pages/settings"
 import {
 	getReports,
 	getSDHQReview,
@@ -23,9 +22,7 @@ import {
 const ShareDecky = () => {
 	// removePlugin("ShareDeck-y")
 
-	const { selectedGame, showSettings } = useContext(ShareDeckContext)
-
-	if (showSettings) return <SettingsPage />
+	const { selectedGame } = useContext(ShareDeckContext)
 
 	if (selectedGame === null) return <GamePicker />
 

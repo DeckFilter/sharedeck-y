@@ -1,4 +1,7 @@
 import { PanelSection } from "@decky/ui"
-const LoadingPanel = () => <PanelSection spinner title="Loading..." />
+
+const LoadingPanel = ({ title }: { title: string }) => (
+	<PanelSection title={title} spinner />
+)
 
 export default LoadingPanel

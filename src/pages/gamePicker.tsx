@@ -6,10 +6,10 @@ import {
 } from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
 
-import LoadingPanel from "../components/loadingPanel"
 import { ignoreSteam } from "../constants"
 import { GameInfo, ShareDeckContext } from "../context"
 import { getSettings } from "../requests"
+import SettingsPage from "./settings"
 
 const getInstalledGames = async () =>
 	SteamClient.InstallFolder.GetInstallFolders().then((installFolders) => {
@@ -70,32 +70,32 @@ const getAllGames = async () => {
 }
 
 const useGamePicker = () => {
-	const { setSelectedGame, setShowSettings } = useContext(ShareDeckContext)
-	const [runningGame, setRunningGame] = useState<GameInfo>()
-	const [games, setGames] = useState<GameInfo[]>()
-	const [userSettings] = useState(getSettings())
+	const { setSelectedGame, showSettings, setShowSettings } = useContext(ShareDeckContext)
+	const { showAllApps } = getSettings()
+	const [gameList, setGameList] = useState<{
+		showAllApps: boolean
+		games: GameInfo[]
+		runningGame?: GameInfo
+	}>()
 
 	useEffect(() => {
-		const userSettings = getSettings()
+		let cancelled = false
+		const loadGames = showAllApps ? getAllGames : getInstalledGames
+		loadGames().then(result => {
+			if (!cancelled) setGameList({ showAllApps, ...result })
+		})
+		return () => { cancelled = true }
+	}, [showAllApps])
 
-		if (userSettings.showAllApps)
-			getAllGames().then(({ games, runningGame }) => {
-				setGames(games)
-				setRunningGame(runningGame)
-			})
-		else
-			getInstalledGames().then(({ games, runningGame }) => {
-				setGames(games)
-				setRunningGame(runningGame)
-			})
-	}, [])
+	const visibleList = gameList?.showAllApps === showAllApps ? gameList : undefined
 
 	return {
-		runningGame,
-		games,
+		runningGame: visibleList?.runningGame,
+		games: visibleList?.games,
 		setSelectedGame,
+		showSettings,
 		setShowSettings,
-		userSettings,
+		showAllApps,
 	}
 }
 
@@ -103,12 +103,13 @@ const GamePicker = () => {
 	const {
 		runningGame,
 		games,
+		showSettings,
 		setShowSettings,
 		setSelectedGame,
-		userSettings,
+		showAllApps,
 	} = useGamePicker()
 
-	if (!games) return <LoadingPanel />
+	if (showSettings) return <SettingsPage />
 
 	return (
 		<div>
@@ -135,11 +136,10 @@ const GamePicker = () => {
 				</PanelSection>
 			) : null}
 			<PanelSection
-				title={
-					userSettings.showAllApps ? "All Games" : "Installed Games"
-				}
+				title={showAllApps ? "All Games" : "Installed Games"}
+				spinner={!games}
 			>
-				{games.map((game) => (
+				{games?.map((game) => (
 					<PanelSectionRow key={`${game.appId}${game.title}`}>
 						<ButtonItem
 							layout="below"
