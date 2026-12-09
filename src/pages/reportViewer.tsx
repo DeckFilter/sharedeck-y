@@ -14,6 +14,7 @@ import { Report, ShareDeckContext } from "../context"
 import { getReports, getSDHQReview } from "../requests"
 import { ReportElement, ReportText } from "./reportElement"
 import { SDHQHeader, SDHQReport, SDHQReportElement } from "./sdhqReport"
+import GameBanner from "../components/gameBanner"
 
 const GameReports = () => {
 	const { selectedGame, setSelectedGame } = useContext(ShareDeckContext)
@@ -23,7 +24,6 @@ const GameReports = () => {
 	const [reports, setReports] = useState<Report[]>([])
 	const [selectedReport, setSelectedReport] = useState<Report | null>(null)
 	const [selectedSDHQ, setSelectedSDHQ] = useState(false)
-	const gameTitle = <PanelSection title={selectedGame?.title} />
 
 	useEffect(() => {
 		if (typeof selectedGame?.appId === "number") {
@@ -61,7 +61,7 @@ const GameReports = () => {
 	if (selectedReport) {
 		return (
 			<Subpage key="sharedeck" onBack={() => setSelectedReport(null)}>
-				{gameTitle}
+				{selectedGame && <GameBanner key={selectedGame.appId} {...selectedGame} />}
 				<ReportElement report={selectedReport} />
 			</Subpage>
 		)
@@ -70,7 +70,7 @@ const GameReports = () => {
 	if (selectedSDHQ) {
 		return (
 			<Subpage key="sdhq" onBack={() => setSelectedSDHQ(false)}>
-				{gameTitle}
+				{selectedGame && <GameBanner key={selectedGame.appId} {...selectedGame} />}
 				<SDHQReportElement report={sdhqReport!} />
 				<PanelSection>
 					<PanelSectionRow>
@@ -88,7 +88,7 @@ const GameReports = () => {
 
 	return (
 		<Subpage onBack={() => setSelectedGame(null)}>
-			{gameTitle}
+			{selectedGame && <GameBanner key={selectedGame.appId} {...selectedGame} />}
 			{sdhqReport ? (
 				<PanelSection title="SteamDeckHQ">
 					<PanelSectionRow>
