@@ -1,5 +1,6 @@
 import { Field, PanelSection, PanelSectionRow } from "@decky/ui"
-import { Report, ShareDeckTable } from "../context"
+import type { CommunityReport } from "../requests"
+import type { Report, ShareDeckTable } from "../context"
 
 export function ReportText({ text }: { text?: string | null }) {
 	if (!text) return null
@@ -29,7 +30,7 @@ export function Table({ tableObject }: { tableObject: ShareDeckTable }) {
 	)
 }
 
-export function ReportElement({ report }: { report: Report }) {
+export function ReportElement({ report }: { report: Report | CommunityReport }) {
 	return (
 		<>
 			<PanelSection>

@@ -3,6 +3,14 @@ export const SHAREDECK_REPORT_ENDPOINT =
 export const SDHQ_REPORT_ENDPOINT =
 	"https://steamdeckhq.com/wp-json/wp/v2/game-reviews/?meta_key=steam_app_id&meta_value=${appid}"
 
+export const DECKSETTINGS_REPORT_ENDPOINT =
+	"https://www.decksettings.com/experimental/api/reports?appId=${appid}"
+export const DECK_VERIFIED_REPORT_ENDPOINT =
+	"https://deckverified.games/deck-verified/api/v1/game_details?appid=${appid}"
+
+export const DECKSETTINGS_GAME_URL = "https://www.decksettings.com/games/${appid}"
+export const DECK_VERIFIED_GAME_URL = "https://deckverified.games/app/${appid}"
+
 export const SHAREDECK_NEW_REPORT_URL =
 	"https://sharedeck.games/apps/${appid}/reports/new"
 export const ignoreSteam = [
