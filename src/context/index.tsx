@@ -20,8 +20,7 @@ export type GameInfo = {
 }
 
 export type PluginSettings = {
-	showShareDeckToasts: boolean
-	showSDHQToasts: boolean
+	showNotifications: boolean
 	showAlways: boolean
 	showAllApps: boolean
 }

@@ -8,24 +8,20 @@ import { useContext, useState } from "react"
 
 import Subpage from "../components/subpage"
 import { PluginSettings, ShareDeckContext } from "../context"
-import { getSettings, sendSDHQToast, sendShareDeckToast } from "../requests"
+import { getNotificationPreviewAppId } from "../reportLinks"
+import { getSettings, sendReportToast } from "../requests"
 
 const SettingsPage = () => {
 	const [currentSettings, setCurrentSettings] = useState(() => getSettings())
 	const { setShowSettings } = useContext(ShareDeckContext)
 
-	const updateSetting = (label: keyof PluginSettings, value: any) => {
+	const updateSetting = (label: keyof PluginSettings, value: boolean) => {
 		currentSettings[label] = value
 		window.localStorage.setItem(
 			"sharedecky-settings",
 			JSON.stringify(currentSettings)
 		)
 		setCurrentSettings(Object.assign({}, currentSettings))
-	}
-
-	const sendToasts = () => {
-		if (currentSettings.showShareDeckToasts) sendShareDeckToast()
-		if (currentSettings.showSDHQToasts) sendSDHQToast()
 	}
 
 	return (
@@ -41,33 +37,28 @@ const SettingsPage = () => {
 				</PanelSectionRow>
 				<PanelSectionRow>
 					<ToggleField
-						checked={currentSettings.showShareDeckToasts}
-						label="Show ShareDeck Notifications"
-						description="Send a notification when opening a game if ShareDeck reports are available."
-						onChange={(n) =>
-							updateSetting("showShareDeckToasts", n)
-						}
-					/>
-				</PanelSectionRow>
-				<PanelSectionRow>
-					<ToggleField
-						checked={currentSettings.showSDHQToasts}
-						label="Show SteamDeckHQ Notifications"
-						description="Send a notification when opening a game if SteamDeckHQ has performance-reviewed the game."
-						onChange={(n) => updateSetting("showSDHQToasts", n)}
+						checked={currentSettings.showNotifications}
+						label="Show Notifications"
+						description="Notify when you launch a game with reports from any source."
+						onChange={(n) => updateSetting("showNotifications", n)}
 					/>
 				</PanelSectionRow>
 				<PanelSectionRow>
 					<ToggleField
 						checked={!currentSettings.showAlways}
-						label="Only Show on First Open"
-						description="If enabled, you will only receive notifications the first time you open a game."
+						disabled={!currentSettings.showNotifications}
+						label="Only Notify Once per Game"
+						description="Show only the first notification for each game."
 						onChange={(n) => updateSetting("showAlways", !n)}
 					/>
 				</PanelSectionRow>
 				<PanelSectionRow>
-					<ButtonItem layout="below" onClick={() => sendToasts()}>
-						Test Notifications
+					<ButtonItem
+						layout="below"
+						disabled={!currentSettings.showNotifications}
+						onClick={() => sendReportToast(getNotificationPreviewAppId())}
+					>
+						Test Notification
 					</ButtonItem>
 				</PanelSectionRow>
 			</PanelSection>

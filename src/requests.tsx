@@ -1,12 +1,7 @@
 import { fetchNoCors, toaster } from "@decky/api"
-import {
-	Navigation,
-	QuickAccessTab,
-	staticClasses,
-} from "@decky/ui"
+import { staticClasses } from "@decky/ui"
 
-import sdhqlogo from "../assets/sdhqlogo.jpg"
-import sharedecklogo from "../assets/sharedecklogo.png"
+import deckSettingsIcon from "../assets/decksettings-icon.png"
 import {
 	DECK_VERIFIED_GAME_URL,
 	DECK_VERIFIED_REPORT_ENDPOINT,
@@ -17,6 +12,7 @@ import {
 } from "./constants"
 import { PluginSettings, Report, ReportInterface, ShareDeckTable, SteamUser } from "./context"
 import { SDHQReport } from "./pages/sdhqReport"
+import { getReportGameTitle, openReportLink } from "./reportLinks"
 
 export const getReports = async (appId: number | string, signal?: AbortSignal) => {
 	const url = SHAREDECK_REPORT_ENDPOINT.replaceAll("${appid}", `${appId}`)
@@ -234,6 +230,19 @@ export async function getDeckVerifiedReports(appId: number, signal: AbortSignal)
 	return rows.flatMap(row => deckVerifiedReport(row, appId) ?? [])
 }
 
+export function hasAnyReports(appId: number, signal: AbortSignal): Promise<boolean> {
+	const checks = [
+		getReports(appId, signal).then(reports => reports.length > 0),
+		getSDHQReview(appId, ["none"], signal).then(review => Boolean(review)),
+		getDeckSettingsReports(appId, signal).then(page => page.reports.length > 0),
+		getDeckVerifiedReports(appId, signal).then(reports => reports.length > 0),
+	]
+	return Promise.any(checks.map(async check => {
+		if (!await check) throw new Error("No reports available")
+		return true
+	})).catch(() => false)
+}
+
 const getLocalStorageItem = <T,>(key: string, def: T): T => {
 	const rawData = window.localStorage.getItem(key)
 	if (rawData) return JSON.parse(rawData)
@@ -246,35 +255,29 @@ export const getToastedGames = (): number[] => {
 }
 
 export const getSettings = (): PluginSettings => {
-	return getLocalStorageItem("sharedecky-settings", {
-		showShareDeckToasts: true,
-		showSDHQToasts: true,
-		showAlways: false,
-		showAllApps: false,
-	})
+	const settings = getLocalStorageItem<Partial<PluginSettings> & {
+		showShareDeckToasts?: boolean
+		showSDHQToasts?: boolean
+	}>("sharedecky-settings", {})
+
+	return {
+		showNotifications: settings.showNotifications ??
+			((settings.showShareDeckToasts ?? true) || (settings.showSDHQToasts ?? true)),
+		showAlways: settings.showAlways ?? false,
+		showAllApps: settings.showAllApps ?? false,
+	}
 }
 
-const sendToast = (title: string, img: string) => {
+export const sendReportToast = (appId?: number) => {
 	toaster.toast({
-		title: title,
-		body: "Open DeckSettings Plugin for details...",
+		title: "DeckSettings Reports Available",
+		body: appId === undefined ? "Open DeckSettings for details." : getReportGameTitle(appId),
 		className: staticClasses.FullHeight,
 		playSound: true,
 		sound: 8,
 		eType: 1,
-		onClick: () => {
-			console.log("tapped")
-			Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky)
-		},
+		onClick: () => openReportLink(appId),
 		// duration: 1000000,  // For debugging/styling
-		logo: <img height="40px" src={img} />,
+		logo: <img height="40px" src={deckSettingsIcon} />,
 	})
-}
-
-export const sendShareDeckToast = () => {
-	sendToast("ShareDeck Reports Available", sharedecklogo)
-}
-
-export const sendSDHQToast = () => {
-	sendToast("SteamDeckHQ Review Available", sdhqlogo)
 }
