@@ -6,7 +6,12 @@ import {
 	Router,
 } from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
+import type { ReactNode } from "react"
 
+import deckSettingsIcon from "../../assets/decksettings-icon.png"
+import deckVerifiedIcon from "../../assets/deckverified.png"
+import sdhqIcon from "../../assets/sdhqlogo.jpg"
+import shareDeckIcon from "../../assets/sharedecklogo.png"
 import GameBanner from "../components/gameBanner"
 import LoadingPanel from "../components/loadingPanel"
 import Subpage from "../components/subpage"
@@ -16,6 +21,32 @@ import { getDeckSettingsReports, getDeckVerifiedReports, getReports, getSDHQRevi
 import type { CommunityReport, DeckSettingsReportPage } from "../requests"
 import { ReportElement, ReportText } from "./reportElement"
 import { SDHQHeader, SDHQReport, SDHQReportElement } from "./sdhqReport"
+
+const sources = {
+	deckSettings: { name: "DeckSettings.com", icon: deckSettingsIcon },
+	sdhq: { name: "SteamDeckHQ", icon: sdhqIcon },
+	shareDeck: { name: "ShareDeck", icon: shareDeckIcon },
+	deckVerified: { name: "Deck Verified Games", icon: deckVerifiedIcon },
+}
+
+type ReportRow = {
+	source: keyof typeof sources
+	id: string | number
+	timestamp: number
+	summary: ReactNode
+	open: () => void
+}
+
+function reportTimestamp(...dates: (string | undefined)[]) {
+	for (const date of dates) {
+		if (!date) continue
+		// WordPress GMT timestamps omit the timezone suffix.
+		const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(date) ? date + "Z" : date
+		const timestamp = Date.parse(normalized)
+		if (Number.isFinite(timestamp)) return timestamp
+	}
+	return -Infinity
+}
 
 const GameReports = () => {
 	const { selectedGame, setSelectedGame } = useContext(ShareDeckContext)
@@ -52,6 +83,10 @@ const GameReports = () => {
 			"acf.steamos_settings",
 			"acf.optimized_and_recommended_settings.steamos_settings",
 			"link",
+			"date_gmt",
+			"date",
+			"modified_gmt",
+			"modified",
 			"acf.optimized_and_recommended_settings.proton_version",
 			"acf.optimized_and_recommended_settings.game_settings",
 			"acf.optimized_and_recommended_settings.projected_battery_usage_and_temperature",
@@ -100,104 +135,71 @@ const GameReports = () => {
 		)
 	}
 
+	const communityReports = [
+		["deckSettings", deckSettingsPage?.reports ?? []],
+		["deckVerified", deckVerified?.status === "fulfilled" ? deckVerified.value : []],
+	] as const
+	const rows: ReportRow[] = communityReports.flatMap(([source, reports]) => reports.map(report => ({
+		source,
+		id: report.id,
+		timestamp: reportTimestamp(report.createdAt, report.updatedAt),
+		summary: report.header,
+		open: () => setSelectedReport(report),
+	})))
+	if (sdhqReport) {
+		rows.push({
+			source: "sdhq",
+			id: sdhqReport.link,
+			timestamp: reportTimestamp(sdhqReport.date_gmt, sdhqReport.date, sdhqReport.modified_gmt, sdhqReport.modified),
+			summary: <SDHQHeader report={sdhqReport} />,
+			open: () => setSelectedSDHQ(true),
+		})
+	}
+	rows.push(...reports.map((report): ReportRow => ({
+		source: "shareDeck",
+		id: report.id,
+		timestamp: reportTimestamp(report.created_at, report.updated_at),
+		summary: <>{report.playtime} | <small>{report.power_draw}w | {report.fps} | {report.graphics_preset}</small></>,
+		open: () => setSelectedReport(report),
+	})))
+	rows.sort((a, b) => b.timestamp - a.timestamp)
+
+	const failures = [
+		deckSettings?.status === "rejected" && sources.deckSettings.name,
+		sdhq?.status === "rejected" && sources.sdhq.name,
+		shareDeck?.status === "rejected" && sources.shareDeck.name,
+		deckVerified?.status === "rejected" && sources.deckVerified.name,
+	].filter(Boolean)
+
 	return (
 		<Subpage onBack={() => setSelectedGame(null)}>
 			{selectedGame && <GameBanner key={selectedGame.appId} {...selectedGame} />}
-			{loadingReports && <LoadingPanel title="Reports" />}
-			{(sdhqReport || sdhq?.status === "rejected") && (
-				<PanelSection title="SteamDeckHQ">
-					{sdhqReport ? (
-						<PanelSectionRow>
-							<ButtonItem
-								layout="below"
-								onClick={() => setSelectedSDHQ(true)}
-							>
-								<SDHQHeader report={sdhqReport} />
-							</ButtonItem>
-						</PanelSectionRow>
-					) : <ReportText text="Couldn't load reports." />}
-				</PanelSection>
-			)}
-			{(shareDeck || typeof appId !== "number") && (
-				<PanelSection title="ShareDeck Reports">
-					{reports.map((report) => (
-						<PanelSectionRow>
-							<ButtonItem
-								layout="below"
-								onClick={() => setSelectedReport(report)}
-							>
-								{report.playtime} |{" "}
-								<small>
-									{report.power_draw}w | {report.fps} |{" "}
-									{report.graphics_preset}
-								</small>
+			{loadingReports ? <LoadingPanel title="Reports" /> : (
+				<PanelSection title="Reports">
+					{rows.map(({ source, id, summary, open }) => (
+						<PanelSectionRow key={`${source}-${id}`}>
+							<ButtonItem layout="below" onClick={open}>
+								<img src={sources[source].icon} alt={sources[source].name} width={16} height={16} />{" "}
+								{summary}
 							</ButtonItem>
 						</PanelSectionRow>
 					))}
-					<ReportText
-						text={shareDeck?.status === "rejected"
-							? "Couldn't load reports."
-							: reports.length === 0
-								? "No ShareDeck Reports were found for this game. Maybe you can add one? Check out https://sharedeck.games"
-								: "Using your own configuration? Share it at https://sharedeck.games"}
-					/>
-					{/* <ButtonItem
-							onClick={() =>
-								openWeb(
-									SHAREDECK_NEW_REPORT_URL.replaceAll(
-										"${appid}",
-										selectedGame?.appId?.toString() || ""
-									)
-								)
-							}
-							layout="below"
-							label={
-								reports.length === 0
-									? "No Reports were found for this game. Maybe you can add one?"
-									: "Using your own configuration? Share it here!"
-							}
-						>
-							Submit Report
-						</ButtonItem> */}
-				</PanelSection>
-			)}
-			{[
-				{
-					name: "DeckSettings.com",
-					reports: deckSettingsPage?.reports,
-					failed: deckSettings?.status === "rejected",
-					moreUrl: deckSettingsPage?.hasMore
-						? DECKSETTINGS_GAME_URL.replaceAll("${appid}", `${appId}`)
-						: undefined,
-				},
-				{
-					name: "Deck Verified Games",
-					reports: deckVerified?.status === "fulfilled" ? deckVerified.value : undefined,
-					failed: deckVerified?.status === "rejected",
-				},
-			].map(({ name, reports, failed, moreUrl }) => (failed || (reports?.length ?? 0) > 0 || moreUrl) && (
-				<PanelSection key={name} title={name}>
-					{failed && <ReportText text="Couldn't load reports." />}
-					{reports?.map(report => (
-						<PanelSectionRow key={report.id}>
-							<ButtonItem layout="below" onClick={() => setSelectedReport(report)}>
-								{report.header}
-							</ButtonItem>
-						</PanelSectionRow>
-					))}
-					{moreUrl && (
+					{failures.length > 0 && <ReportText text={`Couldn't load reports from ${failures.join(", ")}.`} />}
+					{rows.length === 0 && failures.length === 0 && <ReportText text="No reports found for this game." />}
+					{deckSettingsPage?.hasMore && (
 						<PanelSectionRow>
-							<ButtonItem layout="below" onClick={() => openWeb(moreUrl)}>
+							<ButtonItem
+								layout="below"
+								onClick={() => openWeb(DECKSETTINGS_GAME_URL.replaceAll("${appid}", `${appId}`))}
+							>
 								See More Reports
 							</ButtonItem>
 						</PanelSectionRow>
 					)}
 				</PanelSection>
-			))}
+			)}
 		</Subpage>
 	)
-
-	return <div></div>
 }
 
 export default GameReports

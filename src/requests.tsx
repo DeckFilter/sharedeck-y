@@ -65,6 +65,8 @@ const deckSettingsPageSize = 25
 
 export type CommunityReport = {
 	id: string
+	createdAt?: string
+	updatedAt?: string
 	header: string
 	note?: string
 	tables: ShareDeckTable[]
@@ -155,6 +157,8 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 
 	return {
 		id: report.id,
+		createdAt: text(wrapped.entry.createdAt),
+		updatedAt: text(wrapped.entry.updatedAt),
 		header: summary.join(" | ") || "View report",
 		note: noteInDetails ? undefined : note,
 		tables,
@@ -199,6 +203,8 @@ function deckVerifiedReport(row: unknown, appId: number): CommunityReport | unde
 	].filter(section => section.rows.length)
 	return {
 		id: String(row.id),
+		createdAt: text(row.created_at),
+		updatedAt: text(row.updated_at),
 		header: [device, fps, watts].filter(Boolean).join(" | ") || text(row.title) || "View report",
 		note: [text(data.summary), text(data.additional_notes)].filter(Boolean).join("\n"),
 		tables,

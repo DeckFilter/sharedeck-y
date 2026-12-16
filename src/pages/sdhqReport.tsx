@@ -25,6 +25,10 @@ type SteamDeckProfile = SteamOSSettings & ReviewSettings & { device?: string | n
 
 export type SDHQReport = {
 	link: string
+	date_gmt?: string
+	date?: string
+	modified_gmt?: string
+	modified?: string
 	excerpt: {
 		rendered: string
 	}
