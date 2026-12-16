@@ -19,7 +19,7 @@ export default function ReportSummary({ fps, battery, power }: ReportSummaryData
 				<span key={name} title={name}>
 					<Icon role="img" aria-label={name} />
 					<br />
-					{value?.replace(/ (?=(?:FPS|W|h|hours?)\b)/gi, "\u00a0")}
+					{value?.replace(/ (?=(?:FPS|W|h|hours?|min)\b)/gi, "\u00a0")}
 				</span>
 			))}
 		</>

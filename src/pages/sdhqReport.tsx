@@ -93,13 +93,26 @@ export function SDHQReportElement({ report }: { report: SDHQReport }) {
 
 function formatGameplayTime(value?: string | null) {
 	const duration = value?.trim()
-	const match = duration?.match(/^(~\s*|around\s+)?(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?)$/i)
+	const match = duration?.match(/^(~\s*|around\s+)?(\d+(?:\.\d+)?)(?:\s*[-–—]\s*(\d+(?:\.\d+)?))?\s*(h|hrs?|hours?|m|mins?|minutes?)$/i)
 	if (!match) return duration
 
-	const [, approximate, amount, unit] = match
-	const minutes = Number(amount) * (/^h/i.test(unit) ? 60 : 1)
+	const [, approximate, start, end, unit] = match
+	const inHours = /^h/i.test(unit)
+	if (end !== undefined) return `${approximate ? "~" : ""}${start}–${end} ${inHours ? "h" : "min"}`
+
+	const minutes = Number(start) * (inHours ? 60 : 1)
 	const rounded = formatRoundedHours(minutes)
 	return rounded && approximate && !rounded.startsWith("<") ? `~${rounded}` : rounded
+}
+
+function formatWattage(value?: string | null) {
+	const power = value?.trim()
+	const match = power?.match(/^(~\s*|around\s+)?(\d+(?:\.\d+)?)\s*(?:W?\s*[-–—]\s*(\d+(?:\.\d+)?)\s*)?W$/i)
+	if (!match) return power
+
+	const [, approximate, start, end] = match
+	const amount = end === undefined ? start : `${start}–${end}`
+	return `${approximate ? "~" : ""}${amount} W`
 }
 
 export function SDHQHeader({ report }: { report: SDHQReport }) {
@@ -111,7 +124,7 @@ export function SDHQHeader({ report }: { report: SDHQReport }) {
 		<ReportSummary
 			fps={/\d/.test(fps) ? `${fps} FPS` : undefined}
 			battery={formatGameplayTime(battery?.gameplay_time)}
-			power={battery?.wattage?.trim()}
+			power={formatWattage(battery?.wattage)}
 		/>
 	)
 }

@@ -191,8 +191,8 @@ const GameReports = () => {
 							<ButtonItem layout="below" onClick={open}>
 								<span style={{
 									display: "grid",
-									gridTemplateColumns: "auto",
-									gridAutoColumns: "minmax(0, 1fr)",
+									gridTemplateColumns: "max-content",
+									gridAutoColumns: "auto",
 									gridAutoFlow: "column",
 									columnGap: 6,
 									marginInline: -12,
