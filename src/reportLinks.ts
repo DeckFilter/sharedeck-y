@@ -6,7 +6,6 @@ const reportLinkKey = "decksettings-report-link"
 
 export function openReportWebsite(url: string) {
 	Navigation.NavigateToExternalWeb(url)
-	Router.CloseSideMenus()
 }
 
 export function getReportGameTitle(appId: number) {
