@@ -227,7 +227,7 @@ function deckVerifiedReport(row: unknown, appId: number): CommunityReport | unde
 
 async function fetchRows(url: string, key: string, signal: AbortSignal) {
 	const response = await fetchNoCors(url, { signal })
-	if (response.status === 404) return []
+	if (response.status === 204 || response.status === 404) return []
 	if (!response.ok) throw new Error(`Report request failed (${response.status})`)
 	const data: unknown = await response.json()
 	if (!isRecord(data) || !Array.isArray(data[key])) throw new Error("Invalid report response")
