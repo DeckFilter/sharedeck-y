@@ -127,6 +127,7 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 	const { game, report } = wrapped.entry
 	if (!isRecord(game) || game.appId !== appId || !isRecord(report) || typeof report.id !== "string" || !report.id) return
 
+	const pluggedIn = report.batteryLifeSource === "plugged-in"
 	const sections = isRecord(report.structuredSections) ? report.structuredSections : {
 		system: report.system,
 		configuration: report.configuration,
@@ -134,9 +135,11 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 	}
 	const tables = Object.entries(sections).flatMap(([section, rows]) => {
 		if (!Array.isArray(rows)) return []
-		const values: [string, unknown][] = rows.flatMap(row =>
-			isRecord(row) && typeof row.label === "string" ? [[row.label, row.value]] : []
-		)
+		const values: [string, unknown][] = rows.flatMap(row => {
+			if (!isRecord(row) || typeof row.label !== "string") return []
+			const value = pluggedIn && row.label === "Power source" ? "Docked" : row.value
+			return [[row.label, value]]
+		})
 		return [table(sectionTitles[section] ?? section, values)]
 	}).filter(section => section.rows.length)
 	const unchanged = report.unchangedSections
@@ -167,6 +170,7 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 			fps,
 			battery: formatRoundedHours(Number(text(report.batteryMinutes))),
 			power,
+			pluggedIn,
 		},
 		note: noteInDetails ? undefined : note,
 		tables,

@@ -192,7 +192,7 @@ const GameReports = () => {
 								<span style={{
 									display: "grid",
 									gridTemplateColumns: "max-content",
-									gridAutoColumns: "auto",
+									gridAutoColumns: "minmax(min(3.5em, 25%), auto)",
 									gridAutoFlow: "column",
 									columnGap: 6,
 									marginInline: -12,
