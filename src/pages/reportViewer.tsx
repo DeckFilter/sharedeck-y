@@ -183,8 +183,8 @@ const GameReports = () => {
 	return (
 		<Subpage onBack={() => setSelectedGame(null)}>
 			{selectedGame && <GameBanner key={selectedGame.appId} {...selectedGame} />}
-			{loadingReports ? <LoadingPanel title="Reports" /> : (
-				<PanelSection title="Reports">
+			{loadingReports && rows.length === 0 ? <LoadingPanel title="Reports" /> : (
+				<PanelSection title="Reports" spinner={loadingReports}>
 					{rows.map(({ source, id, summary, open }) => (
 						<PanelSectionRow key={`${source}-${id}`}>
 							<ButtonItem layout="below" onClick={open}>
