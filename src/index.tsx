@@ -10,6 +10,7 @@ import {
 	getSettings,
 	getToastedGames,
 	hasAnyReports,
+	reportToastHistoryKey,
 	sendReportToast,
 } from "./requests"
 
@@ -62,7 +63,7 @@ export default definePlugin(() => {
 		if (!currentSettings.showAlways) {
 			const toastedGames = getToastedGames()
 			window.localStorage.setItem(
-				"sharedecky-toasted-games",
+				reportToastHistoryKey,
 				JSON.stringify([...toastedGames, appId])
 			)
 		}

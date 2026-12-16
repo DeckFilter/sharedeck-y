@@ -373,8 +373,10 @@ const getLocalStorageItem = <T,>(key: string, def: T): T => {
 	return def
 }
 
+export const reportToastHistoryKey = "decksettings-notified-games"
+
 export const getToastedGames = (): number[] => {
-	return getLocalStorageItem("sharedecky-toasted-games", [] as number[])
+	return getLocalStorageItem<number[]>(reportToastHistoryKey, [])
 }
 
 export const getSettings = (): PluginSettings => {
