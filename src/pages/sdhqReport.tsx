@@ -1,7 +1,7 @@
 import { ReportText, Table } from "./reportElement"
-import { ShareDeckTable } from "../context"
+import ReportSummary from "../components/reportSummary"
+import { formatRoundedHours, ShareDeckTable } from "../context"
 import { PanelSection } from "@decky/ui"
-import React from "react"
 
 type SteamOSSettings = {
 	fps_cap?: string | number | null
@@ -91,19 +91,28 @@ export function SDHQReportElement({ report }: { report: SDHQReport }) {
 	)
 }
 
+function formatGameplayTime(value?: string | null) {
+	const duration = value?.trim()
+	const match = duration?.match(/^(~\s*|around\s+)?(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?)$/i)
+	if (!match) return duration
+
+	const [, approximate, amount, unit] = match
+	const minutes = Number(amount) * (/^h/i.test(unit) ? 60 : 1)
+	const rounded = formatRoundedHours(minutes)
+	return rounded && approximate && !rounded.startsWith("<") ? `~${rounded}` : rounded
+}
+
 export function SDHQHeader({ report }: { report: SDHQReport }) {
 	const profile = getSteamDeckProfile(report)
 	const battery = profile?.projected_battery_usage_and_temperature
-	const fps = profile?.fps_cap
-	const summary = [battery?.wattage, hasValue(fps) ? `${fps} fps` : "", battery?.gameplay_time]
-		.filter(hasValue).join(" | ")
-	const rating = ratingLabel(report)
+	const fps = String(profile?.fps_cap ?? "").trim().replace(/\s*fps$/i, "")
 
-	if (!summary) return <>{rating || "View review"}</>
 	return (
-		<React.Fragment>
-			{rating && `${rating} | `}<small>{summary}</small>
-		</React.Fragment>
+		<ReportSummary
+			fps={/\d/.test(fps) ? `${fps} FPS` : undefined}
+			battery={formatGameplayTime(battery?.gameplay_time)}
+			power={battery?.wattage?.trim()}
+		/>
 	)
 }
 

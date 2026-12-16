@@ -69,6 +69,22 @@ export const ShareDeckProvider = (props: React.PropsWithChildren<{}>) => {
 
 const BATTERYSIZE = 2400
 
+function formatBatteryLife(minutes: number) {
+	const totalMinutes = Math.round(minutes)
+	if (!Number.isFinite(totalMinutes) || totalMinutes < 1) return
+
+	const hours = Math.floor(totalMinutes / 60)
+	const remainingMinutes = totalMinutes % 60
+	return [hours && `${hours}h`, remainingMinutes && `${remainingMinutes}m`].filter(Boolean).join(" ")
+}
+
+export function formatRoundedHours(minutes: number | undefined) {
+	if (minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) return
+
+	const hours = Math.round(minutes / 15) / 4
+	return hours > 0 ? `${hours} h` : "<0.25 h"
+}
+
 export interface SteamUser {
 	personaname?: string
 }
@@ -167,12 +183,13 @@ export class Report implements ReportInterface {
 		return null
 	}
 
+	public get playtimeMinutes() {
+		return this.power_draw ? BATTERYSIZE / this.power_draw : undefined
+	}
+
 	public get playtime() {
-		if (this.power_draw) {
-			let minutes = Number(BATTERYSIZE / this.power_draw)
-			return `${Math.round(minutes / 60)}h ${Math.round(minutes % 60)}m`
-		}
-		return null
+		const minutes = this.playtimeMinutes
+		return minutes === undefined ? null : formatBatteryLife(minutes) ?? null
 	}
 
 	public get fps() {

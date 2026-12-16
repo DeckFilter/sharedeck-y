@@ -14,9 +14,10 @@ import sdhqIcon from "../../assets/sdhqlogo.jpg"
 import shareDeckIcon from "../../assets/sharedecklogo.png"
 import GameBanner from "../components/gameBanner"
 import LoadingPanel from "../components/loadingPanel"
+import ReportSummary from "../components/reportSummary"
 import Subpage from "../components/subpage"
 import { DECKSETTINGS_GAME_URL } from "../constants"
-import { Report, ShareDeckContext } from "../context"
+import { formatRoundedHours, Report, ShareDeckContext } from "../context"
 import { getDeckSettingsReports, getDeckVerifiedReports, getReports, getSDHQReview } from "../requests"
 import type { CommunityReport, DeckSettingsReportPage } from "../requests"
 import { ReportElement, ReportText } from "./reportElement"
@@ -143,7 +144,7 @@ const GameReports = () => {
 		source,
 		id: report.id,
 		timestamp: reportTimestamp(report.createdAt, report.updatedAt),
-		summary: report.header,
+		summary: <ReportSummary {...report.summary} />,
 		open: () => setSelectedReport(report),
 	})))
 	if (sdhqReport) {
@@ -155,13 +156,22 @@ const GameReports = () => {
 			open: () => setSelectedSDHQ(true),
 		})
 	}
-	rows.push(...reports.map((report): ReportRow => ({
-		source: "shareDeck",
-		id: report.id,
-		timestamp: reportTimestamp(report.created_at, report.updated_at),
-		summary: <>{report.playtime} | <small>{report.power_draw}w | {report.fps} | {report.graphics_preset}</small></>,
-		open: () => setSelectedReport(report),
-	})))
+	rows.push(...reports.map((report): ReportRow => {
+		const fps = report.average_framerate ?? report.framerate_limit
+		return {
+			source: "shareDeck",
+			id: report.id,
+			timestamp: reportTimestamp(report.created_at, report.updated_at),
+			summary: (
+				<ReportSummary
+					fps={fps != null ? `${fps} FPS` : undefined}
+					battery={formatRoundedHours(report.playtimeMinutes)}
+					power={report.power_draw ? `${report.power_draw} W` : undefined}
+				/>
+			),
+			open: () => setSelectedReport(report),
+		}
+	}))
 	rows.sort((a, b) => b.timestamp - a.timestamp)
 
 	const failures = [
@@ -179,8 +189,32 @@ const GameReports = () => {
 					{rows.map(({ source, id, summary, open }) => (
 						<PanelSectionRow key={`${source}-${id}`}>
 							<ButtonItem layout="below" onClick={open}>
-								<img src={sources[source].icon} alt={sources[source].name} width={16} height={16} />{" "}
-								{summary}
+								<span style={{
+									display: "grid",
+									gridTemplateColumns: "auto",
+									gridAutoColumns: "minmax(0, 1fr)",
+									gridAutoFlow: "column",
+									columnGap: 6,
+									marginInline: -12,
+								}}>
+									<span style={{
+										alignSelf: "center",
+										display: "inline-flex",
+										marginInlineEnd: 8,
+										padding: 4,
+										borderRadius: "50%",
+										backgroundColor: "var(--gpSystemDarkestGrey, #0E141B)",
+									}}>
+										<img
+											src={sources[source].icon}
+											alt={sources[source].name}
+											width={16}
+											height={16}
+											style={{ borderRadius: "50%" }}
+										/>
+									</span>
+									{summary}
+								</span>
 							</ButtonItem>
 						</PanelSectionRow>
 					))}

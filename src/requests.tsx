@@ -2,6 +2,7 @@ import { fetchNoCors, toaster } from "@decky/api"
 import { staticClasses } from "@decky/ui"
 
 import deckSettingsIcon from "../assets/decksettings-icon.png"
+import type { ReportSummaryData } from "./components/reportSummary"
 import {
 	DECK_VERIFIED_GAME_URL,
 	DECK_VERIFIED_REPORT_ENDPOINT,
@@ -10,7 +11,7 @@ import {
 	SDHQ_REPORT_ENDPOINT,
 	SHAREDECK_REPORT_ENDPOINT,
 } from "./constants"
-import { PluginSettings, Report, ReportInterface, ShareDeckTable, SteamUser } from "./context"
+import { formatRoundedHours, PluginSettings, Report, ReportInterface, ShareDeckTable, SteamUser } from "./context"
 import { SDHQReport } from "./pages/sdhqReport"
 import { getReportGameTitle, openReportLink } from "./reportLinks"
 
@@ -68,6 +69,7 @@ export type CommunityReport = {
 	createdAt?: string
 	updatedAt?: string
 	header: string
+	summary: ReportSummaryData
 	note?: string
 	tables: ShareDeckTable[]
 	user?: SteamUser
@@ -149,8 +151,9 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 		if (!system) tables.unshift(table("System", [["Device", device]]))
 		else if (!system.rows.some(row => row.label === "Device")) system.rows.unshift({ label: "Device", value: device })
 	}
-	const summary = [device, withUnit(text(report.averageFps) ?? report.targetFps, "FPS"),
-		withUnit(report.powerDraw, "W"), text(report.preset)].filter(Boolean)
+	const fps = withUnit(text(report.averageFps) ?? report.targetFps, "FPS")
+	const power = withUnit(report.powerDraw, "W")
+	const preset = text(report.preset)
 	const note = text(report.note)
 	const noteInDetails = tables.some(section => section.title === sectionTitles.additionalInformation &&
 		section.rows.some(row => row.label === "Additional information" && row.value === note))
@@ -159,7 +162,12 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 		id: report.id,
 		createdAt: text(wrapped.entry.createdAt),
 		updatedAt: text(wrapped.entry.updatedAt),
-		header: summary.join(" | ") || "View report",
+		header: [device, fps, power, preset].filter(Boolean).join(" | ") || "View report",
+		summary: {
+			fps,
+			battery: formatRoundedHours(Number(text(report.batteryMinutes))),
+			power,
+		},
 		note: noteInDetails ? undefined : note,
 		tables,
 		user: { personaname: text(report.reporter) },
@@ -206,6 +214,11 @@ function deckVerifiedReport(row: unknown, appId: number): CommunityReport | unde
 		createdAt: text(row.created_at),
 		updatedAt: text(row.updated_at),
 		header: [device, fps, watts].filter(Boolean).join(" | ") || text(row.title) || "View report",
+		summary: {
+			fps,
+			battery: formatRoundedHours(Number(text(data.calculated_battery_life_minutes))),
+			power: watts,
+		},
 		note: [text(data.summary), text(data.additional_notes)].filter(Boolean).join("\n"),
 		tables,
 		sourceUrl: `${DECK_VERIFIED_GAME_URL.replaceAll("${appid}", `${appId}`)}?expandedId=${row.id}`,
