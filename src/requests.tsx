@@ -11,8 +11,9 @@ import {
 	SDHQ_REPORT_ENDPOINT,
 	SHAREDECK_REPORT_ENDPOINT,
 } from "./constants"
-import { formatRoundedHours, PluginSettings, Report, ReportInterface, ShareDeckTable, SteamUser } from "./context"
+import { formatBatteryLife, formatRoundedHours, PluginSettings, Report, ReportInterface, ShareDeckTable, SteamUser } from "./context"
 import { SDHQReport } from "./pages/sdhqReport"
+import { formatReportUnit, reportSections } from "./reportDetails"
 import { getReportGameTitle, openReportLink } from "./reportLinks"
 
 export const getReports = async (appId: number | string, signal?: AbortSignal) => {
@@ -68,7 +69,6 @@ export type CommunityReport = {
 	id: string
 	createdAt?: string
 	updatedAt?: string
-	header: string
 	summary: ReportSummaryData
 	note?: string
 	tables: ShareDeckTable[]
@@ -95,32 +95,71 @@ function withUnit(value: unknown, unit: string) {
 	return label && /^\d+(\.\d+)?$/.test(label) ? `${label} ${unit}` : label
 }
 
-function table(title: string, values: [string, unknown][]): ShareDeckTable {
+const detailUnits = new Map([
+	["Target frame rate", "FPS"],
+	["Average frame rate", "FPS"],
+	["Frame limit", "FPS"],
+	["Frame-rate limit", "FPS"],
+	["Screen refresh rate", "Hz"],
+	["Average power draw", "W"],
+	["TDP limit", "W"],
+	["GPU clock", "MHz"],
+])
+
+function detailValue(label: string, raw: unknown) {
+	if (typeof raw === "boolean") return raw ? "On" : "Off"
+
+	const value = text(raw)
+	if (!value) return
+	if (label === "Battery life") {
+		const duration = value.match(/^(\d+(?:\.\d+)?)\s*(?:min(?:ute)?s?)?$/i)
+		if (duration) return formatBatteryLife(Number(duration[1])) ?? value
+	}
+	if (value.toLowerCase() === "default") return "Default"
+
+	const unit = detailUnits.get(label)
+	return unit ? formatReportUnit(value, unit) : value
+}
+
+function table(title: string, values: [string, unknown, boolean?][]): ShareDeckTable {
 	return {
 		title,
-		rows: values.flatMap(([label, raw]) => {
-			const value = text(raw)
-			return value ? [{ label, value }] : []
+		rows: values.flatMap(([label, raw, fullWidth]) => {
+			const value = detailValue(label, raw)
+			return value ? [{ label, value, fullWidth }] : []
 		}),
 	}
 }
 
-const sectionTitles: Record<string, string> = {
-	system: "System",
-	gameProperties: "Game Properties",
-	performanceMenu: "SteamOS Settings",
-	graphics: "Graphics",
-	configuration: "Configuration",
-	performance: "Performance",
-	batteryPowerUsage: "Battery and Power Usage",
-	additionalInformation: "Additional Information",
-}
+const sectionTitles = new Map([
+	["system", reportSections.system],
+	["gameProperties", reportSections.gameProperties],
+	["performanceMenu", reportSections.steamos],
+	["graphics", reportSections.graphics],
+	["configuration", "Configuration"],
+	["performance", reportSections.performance],
+	["batteryPowerUsage", reportSections.battery],
+	["additionalInformation", reportSections.additional],
+])
 
 const deckSettingsUnchanged: [string, string][] = [
-	["game-properties", "Game Properties"],
-	["steamos", "SteamOS Settings"],
-	["graphics", "Graphics"],
+	["game-properties", reportSections.gameProperties],
+	["steamos", reportSections.steamos],
+	["graphics", reportSections.graphics],
 ]
+
+function deckSettingsDeviceRows(device: string, label: string) {
+	if (/\bSteam\s*Deck\b/i.test(device)) return [{ label, value: device }]
+
+	const configuration: string[] = []
+	const model = device.replace(/\s*\(([^()]*)\)/g, (_, details: string) => {
+		if (details.trim()) configuration.push(details.trim())
+		return ""
+	}).trim()
+
+	if (!model || /[()]/.test(model) || configuration.length === 0) return [{ label, value: device }]
+	return [{ label, value: model }, { label: "Device configuration", value: configuration.join(", ") }]
+}
 
 function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | undefined {
 	if (!isRecord(wrapped) || !isRecord(wrapped.entry)) return
@@ -128,6 +167,7 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 	if (!isRecord(game) || game.appId !== appId || !isRecord(report) || typeof report.id !== "string" || !report.id) return
 
 	const pluggedIn = report.batteryLifeSource === "plugged-in"
+	const unchanged = Array.isArray(report.unchangedSections) ? report.unchangedSections : []
 	const sections = isRecord(report.structuredSections) ? report.structuredSections : {
 		system: report.system,
 		configuration: report.configuration,
@@ -135,37 +175,54 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 	}
 	const tables = Object.entries(sections).flatMap(([section, rows]) => {
 		if (!Array.isArray(rows)) return []
-		const values: [string, unknown][] = rows.flatMap(row => {
-			if (!isRecord(row) || typeof row.label !== "string") return []
+		const title = sectionTitles.get(section) ?? section
+		const groups = new Map<string, [string, unknown, boolean?][]>()
+		for (const row of rows) {
+			if (!isRecord(row) || typeof row.label !== "string") continue
 			const value = pluggedIn && row.label === "Power source" ? "Docked" : row.value
-			return [[row.label, value]]
-		})
-		return [table(sectionTitles[section] ?? section, values)]
+			const category = section === "graphics" && !unchanged.includes("graphics") ? text(row.category) : undefined
+			const groupTitle = category && category !== "Graphics" ? `${title} — ${category}` : title
+			const field: [string, unknown, boolean?] = [
+				row.label, value, row.label === "Launch options" || row.label === "Additional information",
+			]
+			const group = groups.get(groupTitle)
+			if (group) group.push(field)
+			else groups.set(groupTitle, [field])
+		}
+		return Array.from(groups, ([groupTitle, values]) => table(groupTitle, values))
 	}).filter(section => section.rows.length)
-	const unchanged = report.unchangedSections
-	if (Array.isArray(unchanged)) {
-		const defaults = table("Default Settings", deckSettingsUnchanged.filter(([id]) => unchanged.includes(id))
-			.map(([, label]) => [label, "Unchanged"]))
-		if (defaults.rows.length) tables.push(defaults)
+	for (const [id, title] of deckSettingsUnchanged) {
+		if (!unchanged.includes(id)) continue
+		const section = tables.find(section => section.title === title)
+		if (section) {
+			section.unchanged = true
+			section.rows = section.rows.filter(row => row.value !== "Default")
+		} else {
+			tables.push({ title, rows: [], unchanged: true })
+		}
 	}
-	const device = text(report.device)
+	const system = tables.find(section => section.title === reportSections.system)
+	const deviceIndex = system?.rows.findIndex(row => row.label === "Device" || row.label === "Handheld") ?? -1
+	const deviceRow = system?.rows[deviceIndex]
+	const device = text(deviceRow?.value) ?? text(report.device)
 	if (device) {
-		const system = tables.find(section => section.title === "System")
-		if (!system) tables.unshift(table("System", [["Device", device]]))
-		else if (!system.rows.some(row => row.label === "Device")) system.rows.unshift({ label: "Device", value: device })
+		const rows = deckSettingsDeviceRows(device, deviceRow?.label ?? "Device")
+		if (!system) tables.unshift({ title: reportSections.system, rows })
+		else {
+			if (system.rows.some(row => row.label === "Device configuration")) rows.splice(1)
+			system.rows.splice(Math.max(deviceIndex, 0), deviceRow ? 1 : 0, ...rows)
+		}
 	}
 	const fps = withUnit(text(report.averageFps) ?? report.targetFps, "FPS")
 	const power = withUnit(report.powerDraw, "W")
-	const preset = text(report.preset)
 	const note = text(report.note)
-	const noteInDetails = tables.some(section => section.title === sectionTitles.additionalInformation &&
+	const noteInDetails = tables.some(section => section.title === reportSections.additional &&
 		section.rows.some(row => row.label === "Additional information" && row.value === note))
 
 	return {
 		id: report.id,
 		createdAt: text(wrapped.entry.createdAt),
 		updatedAt: text(wrapped.entry.updatedAt),
-		header: [device, fps, power, preset].filter(Boolean).join(" | ") || "View report",
 		summary: {
 			fps,
 			battery: formatRoundedHours(Number(text(report.batteryMinutes))),
@@ -177,6 +234,47 @@ function deckSettingsReport(wrapped: unknown, appId: number): CommunityReport | 
 		user: { personaname: text(report.reporter) },
 		sourceUrl: `${DECKSETTINGS_GAME_URL.replaceAll("${appid}", `${appId}`)}#${encodeURIComponent(report.id)}`,
 	}
+}
+
+function deckVerifiedSettings(value: unknown, fallbackTitle: string): ShareDeckTable[] {
+	const settings = text(value)
+	if (!settings) return []
+
+	const tables: ShareDeckTable[] = []
+	let section: ShareDeckTable = { title: fallbackTitle, rows: [] }
+	let prose: string[] = []
+
+	function addProse() {
+		const value = prose.join("\n").trim()
+		if (value) section.rows.push({ label: "", value, fullWidth: true })
+		prose = []
+	}
+
+	for (const sourceLine of settings.split(/\r?\n/)) {
+		const line = sourceLine.trim()
+		const heading = line.match(/^#{1,6}\s+(.+?)(?:\s+#+)?$/)
+		if (heading) {
+			addProse()
+			if (section.rows.length) tables.push(section)
+			const name = heading[1]
+			const title = name.toLowerCase() === reportSections.graphics.toLowerCase()
+				? reportSections.graphics : `${reportSections.graphics} — ${name}`
+			section = { title, rows: [] }
+			continue
+		}
+
+		const plain = line.replace(/^[-*+]\s+/, "").replace(/\*\*([^*]+)\*\*/g, "$1")
+		const setting = plain.match(/^(?!https?:\/\/|!?\[)([^:]+):\s*(\S.*)$/i)
+		if (setting) {
+			addProse()
+			section.rows.push({ label: setting[1].trim(), value: setting[2] })
+		} else {
+			prose.push(line)
+		}
+	}
+	addProse()
+	if (section.rows.length) tables.push(section)
+	return tables
 }
 
 function deckVerifiedReport(row: unknown, appId: number): CommunityReport | undefined {
@@ -191,39 +289,41 @@ function deckVerifiedReport(row: unknown, appId: number): CommunityReport | unde
 	const power = text(data.average_battery_power_draw)
 	const watts = power?.toLowerCase() === "unknown" ? undefined : withUnit(power, "W")
 	const tables = [
-		table("System", [
+		table(reportSections.system, [
 			["Device", device], ["OS version", data.os_version], ["Launcher", data.launcher],
+		]),
+		table(reportSections.gameProperties, [
 			["Compatibility tool", data.steam_play_compatibility_tool_used],
 			["Compatibility tool version", data.compatibility_tool_version],
-			["Resolution", data.game_resolution], ["Launch options", data.custom_launch_options],
+			["Resolution", data.game_resolution], ["Launch options", data.custom_launch_options, true],
 		]),
-		table("Performance", [
-			["Target frame rate", withUnit(data.target_framerate, "FPS")], ["Average power draw", watts],
-			["Performance rating", data.performance_rating],
-			["Battery life", withUnit(data.calculated_battery_life_minutes, "minutes")],
-		]),
-		table("SteamOS Settings", [
-			["Frame limit", withUnit(data.frame_limit, "FPS")], ["Disable frame limit", data.disable_frame_limit],
-			["TDP limit", withUnit(data.tdp_limit, "W")], ["GPU clock", withUnit(data.manual_gpu_clock, "MHz")],
+		...deckVerifiedSettings(data.game_display_settings, `${reportSections.graphics} — Display`),
+		...deckVerifiedSettings(data.game_graphics_settings, reportSections.graphics),
+		table(reportSections.steamos, [
+			["Frame limit", data.frame_limit], ["Disable frame limit", data.disable_frame_limit],
+			["TDP limit", data.tdp_limit], ["GPU clock", data.manual_gpu_clock],
 			["Scaling mode", data.scaling_mode], ["Scaling filter", data.scaling_filter],
 			["Variable refresh rate", data.enable_vrr], ["Allow tearing", data.allow_tearing],
 			["Half-rate shading", data.half_rate_shading],
 		]),
-		table("Game Settings", [
-			["Display settings", data.game_display_settings], ["Graphics settings", data.game_graphics_settings],
+		table(reportSections.performance, [
+			["Target frame rate", data.target_framerate], ["Performance rating", data.performance_rating],
+		]),
+		table(reportSections.battery, [
+			["Battery life", data.calculated_battery_life_minutes], ["Average power draw", watts],
 		]),
 	].filter(section => section.rows.length)
 	return {
 		id: String(row.id),
 		createdAt: text(row.created_at),
 		updatedAt: text(row.updated_at),
-		header: [device, fps, watts].filter(Boolean).join(" | ") || text(row.title) || "View report",
 		summary: {
 			fps,
 			battery: formatRoundedHours(Number(text(data.calculated_battery_life_minutes))),
 			power: watts,
 		},
-		note: [text(data.summary), text(data.additional_notes)].filter(Boolean).join("\n"),
+		note: [text(data.summary) ?? (!device && !fps && !watts ? text(row.title) : undefined), text(data.additional_notes)]
+			.filter(Boolean).join("\n\n"),
 		tables,
 		sourceUrl: `${DECK_VERIFIED_GAME_URL.replaceAll("${appid}", `${appId}`)}?expandedId=${row.id}`,
 	}

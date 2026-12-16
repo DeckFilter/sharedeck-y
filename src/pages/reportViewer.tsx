@@ -1,9 +1,7 @@
 import {
 	ButtonItem,
-	Navigation,
 	PanelSection,
 	PanelSectionRow,
-	Router,
 } from "@decky/ui"
 import { useContext, useEffect, useState } from "react"
 import type { ReactNode } from "react"
@@ -18,6 +16,7 @@ import ReportSummary from "../components/reportSummary"
 import Subpage from "../components/subpage"
 import { DECKSETTINGS_GAME_URL } from "../constants"
 import { formatRoundedHours, Report, ShareDeckContext } from "../context"
+import { openReportWebsite } from "../reportLinks"
 import { getDeckSettingsReports, getDeckVerifiedReports, getReports, getSDHQReview } from "../requests"
 import type { CommunityReport, DeckSettingsReportPage } from "../requests"
 import { ReportElement, ReportText } from "./reportElement"
@@ -107,7 +106,7 @@ const GameReports = () => {
 				{sourceUrl && (
 					<PanelSection>
 						<PanelSectionRow>
-							<ButtonItem layout="below" onClick={() => openWeb(sourceUrl)}>
+							<ButtonItem layout="below" onClick={() => openReportWebsite(sourceUrl)}>
 								Open Original Report
 							</ButtonItem>
 						</PanelSectionRow>
@@ -126,7 +125,7 @@ const GameReports = () => {
 					<PanelSectionRow>
 						<ButtonItem
 							layout="below"
-							onClick={() => openWeb(sdhqReport!.link)}
+						onClick={() => openReportWebsite(sdhqReport!.link)}
 						>
 							Open in SteamDeckHQ
 						</ButtonItem>
@@ -224,7 +223,7 @@ const GameReports = () => {
 						<PanelSectionRow>
 							<ButtonItem
 								layout="below"
-								onClick={() => openWeb(DECKSETTINGS_GAME_URL.replaceAll("${appid}", `${appId}`))}
+								onClick={() => openReportWebsite(DECKSETTINGS_GAME_URL.replaceAll("${appid}", `${appId}`))}
 							>
 								See More Reports
 							</ButtonItem>
@@ -237,8 +236,3 @@ const GameReports = () => {
 }
 
 export default GameReports
-
-function openWeb(url: string) {
-	Navigation.NavigateToExternalWeb(url)
-	Router.CloseSideMenus()
-}

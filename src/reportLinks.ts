@@ -4,6 +4,11 @@ import type { GameInfo } from "./context"
 export const reportLinkEvent = "decksettings:open-reports"
 const reportLinkKey = "decksettings-report-link"
 
+export function openReportWebsite(url: string) {
+	Navigation.NavigateToExternalWeb(url)
+	Router.CloseSideMenus()
+}
+
 export function getReportGameTitle(appId: number) {
 	return window.appStore?.GetAppOverviewByAppID?.(appId)?.display_name ?? `App ${appId}`
 }
