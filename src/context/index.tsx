@@ -1,4 +1,5 @@
 import { createContext, useState } from "react"
+import { formatReportUnit, reportSections } from "../reportDetails"
 
 type ShareDeckContextType = {
 	selectedGame: GameInfo | null
@@ -20,8 +21,7 @@ export type GameInfo = {
 }
 
 export type PluginSettings = {
-	showShareDeckToasts: boolean
-	showSDHQToasts: boolean
+	showNotifications: boolean
 	showAlways: boolean
 	showAllApps: boolean
 }
@@ -69,6 +69,26 @@ export const ShareDeckProvider = (props: React.PropsWithChildren<{}>) => {
 }
 
 const BATTERYSIZE = 2400
+const shareDeckDevices = new Map([
+	["steamdeck_lcd", "Steam Deck LCD"],
+	["steamdeck_oled", "Steam Deck OLED"],
+])
+
+export function formatBatteryLife(minutes: number) {
+	const totalMinutes = Math.round(minutes)
+	if (!Number.isFinite(totalMinutes) || totalMinutes < 1) return
+
+	const hours = Math.floor(totalMinutes / 60)
+	const remainingMinutes = totalMinutes % 60
+	return [hours && `${hours}h`, remainingMinutes && `${remainingMinutes}m`].filter(Boolean).join(" ")
+}
+
+export function formatRoundedHours(minutes: number | undefined) {
+	if (minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) return
+
+	const hours = Math.round(minutes / 15) / 4
+	return hours > 0 ? `${hours} h` : "<0.25 h"
+}
 
 export interface SteamUser {
 	personaname?: string
@@ -77,6 +97,7 @@ export interface SteamUser {
 export interface ReportInterface {
 	id: number
 	app_id: number
+	device?: string | null
 	app_build_id?: string
 	user_id?: number
 	proton_version?: string
@@ -103,16 +124,19 @@ export interface ReportInterface {
 export interface TableItem {
 	label: string
 	value: any
+	fullWidth?: boolean
 }
 
 export interface ShareDeckTable {
 	title: string
 	rows: TableItem[]
+	unchanged?: boolean
 }
 
 export class Report implements ReportInterface {
 	id: number
 	app_id: number
+	device?: string
 	app_build_id?: string
 	user_id?: number
 	proton_version?: string
@@ -138,6 +162,7 @@ export class Report implements ReportInterface {
 	constructor(data: ReportInterface) {
 		this.id = data.id
 		this.app_id = data.app_id
+		this.device = typeof data.device === "string" ? data.device.trim() || undefined : undefined
 		this.app_build_id = data.app_build_id
 		this.user_id = data.user_id
 		this.proton_version = data.proton_version
@@ -163,103 +188,72 @@ export class Report implements ReportInterface {
 
 	public get resolution() {
 		if (this.resolution_vertical && this.resolution_horizontal) {
-			return this.resolution_horizontal + " x " + this.resolution_vertical
+			return `${this.resolution_horizontal} × ${this.resolution_vertical}`
 		}
 		return null
+	}
+
+	public get playtimeMinutes() {
+		return this.power_draw ? BATTERYSIZE / this.power_draw : undefined
 	}
 
 	public get playtime() {
-		if (this.power_draw) {
-			let minutes = Number(BATTERYSIZE / this.power_draw)
-			return `${Math.round(minutes / 60)}h ${Math.round(minutes % 60)}m`
-		}
-		return null
+		const minutes = this.playtimeMinutes
+		return minutes === undefined ? null : formatBatteryLife(minutes) ?? null
 	}
 
-	public get fps() {
-		if (this.framerate_limit) {
-			return `${this.average_framerate}/${this.framerate_limit}fps`
-		}
-		return `${this.average_framerate}fps`
-	}
-
-	_format_fps(value: any) {
-		if (value) {
-			return `${value}fps`
-		}
-		return null
-	}
-
-	public get fps_limit() {
-		return this._format_fps(this.framerate_limit)
-	}
-
-	public get fps_avg() {
-		return this._format_fps(this.average_framerate)
-	}
-
-	public get fps_refresh() {
-		return this._format_fps(this.screen_refresh_rate)
-	}
-
-	public get tdp() {
-		return `${this.tdp_limit}w`
-	}
-
-	public get header() {
-		return `${this.playtime} | ${this.power_draw}w | ${this.fps} | ${this.graphics_preset}`
-	}
-
-	public get system_table() {
-		let table = { title: "SYSTEM", rows: [] } as ShareDeckTable
-		if (this.proton_version) {
-			table.rows.push({
-				label: "proton version",
-				value: this.proton_version,
-			})
-		}
-		if (this.steamos_version) {
-			table.rows.push({
-				label: "steamos version",
-				value: this.steamos_version,
-			})
-		}
-		if (this.bios_version) {
-			table.rows.push({ label: "bios version", value: this.bios_version })
-		}
-		return table
-	}
-
-	public get configuration_table() {
-		let table = { title: "CONFIGURATION", rows: [] } as ShareDeckTable
-		if (this.graphics_preset) {
-			table.rows.push({
-				label: "graphics preset",
-				value: this.graphics_preset,
-			})
-		}
-		if (this.screen_refresh_rate) {
-			table.rows.push({
-				label: "screen refresh rate",
-				value: this.fps_refresh,
-			})
-		}
-		if (this.framerate_limit) {
-			table.rows.push({ label: "framerate limit", value: this.fps_limit })
-		}
-		if (this.average_framerate) {
-			table.rows.push({ label: "average framerate", value: this.fps_avg })
-		}
-		if (this.tdp_limit) {
-			table.rows.push({ label: "tdp limit", value: this.tdp })
-		}
-		if (this.resolution) {
-			table.rows.push({ label: "resolution", value: this.resolution })
-		}
-		return table
+	private get graphicsPreset() {
+		return this.graphics_preset?.trim().replace(/^./, letter => letter.toUpperCase())
 	}
 
 	public get tables() {
-		return [this.configuration_table, this.system_table]
+		const tables: ShareDeckTable[] = [
+			{
+				title: reportSections.system,
+				rows: [
+					{ label: "Device", value: shareDeckDevices.get(this.device?.toLowerCase() ?? "") ?? this.device },
+					{ label: "SteamOS version", value: this.steamos_version },
+					{ label: "BIOS version", value: this.bios_version },
+				],
+			},
+			{
+				title: reportSections.gameProperties,
+				rows: [{ label: "Proton version", value: this.proton_version }],
+			},
+			{
+				title: reportSections.graphics,
+				rows: [
+					{ label: "Graphics preset", value: this.graphicsPreset },
+					{ label: "Resolution", value: this.resolution },
+				],
+			},
+			{
+				title: reportSections.steamos,
+				rows: [
+					{ label: "Frame rate limit", value: formatReportUnit(this.framerate_limit, "FPS") },
+					{ label: "Screen refresh rate", value: formatReportUnit(this.screen_refresh_rate, "Hz") },
+					{ label: "TDP limit", value: formatReportUnit(this.tdp_limit, "W") },
+					{ label: "GPU clock", value: formatReportUnit(this.gpu_clock, "MHz") },
+					{ label: "Scaling filter", value: this.scaling_filter },
+					{ label: "Half-rate shading", value: this.halfrate_shading == null ? undefined : this.halfrate_shading ? "On" : "Off" },
+				],
+			},
+			{
+				title: reportSections.performance,
+				rows: [{ label: "Average frame rate", value: formatReportUnit(this.average_framerate, "FPS") }],
+			},
+			{
+				title: reportSections.battery,
+				rows: [
+					{ label: "Estimated battery life", value: this.playtime },
+					{ label: "Power draw", value: formatReportUnit(this.power_draw, "W") },
+				],
+			},
+		]
+
+		return tables.map(table => ({
+			...table,
+			rows: table.rows.filter(row => row.value != null && String(row.value).trim()),
+		})).filter(table => table.rows.length > 0)
 	}
 }

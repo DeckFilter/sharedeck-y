@@ -7,7 +7,7 @@
 
 ## Description
 
-A Decky Plugin for browsing recommended Steam Deck game settings from [ShareDeck](https://sharedeck.games) and [SteamDeckHQ](https://steamdeckhq.com/)
+A Decky Plugin for browsing recommended Steam Deck game settings from [ShareDeck](https://sharedeck.games), [SteamDeckHQ](https://steamdeckhq.com/), [DeckSettings.com](https://www.decksettings.com), and [DeckVerified.games](https://deckverified.games)
 
 Allows you to see the recommended settings, and supports sending notifications when you open a game that has reported settings.
 

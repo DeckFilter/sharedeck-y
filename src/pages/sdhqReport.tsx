@@ -1,7 +1,8 @@
-import { ReportText, Table } from "./reportElement"
-import { ShareDeckTable } from "../context"
-import { PanelSection } from "@decky/ui"
-import React from "react"
+import { ReportElement } from "./reportElement"
+import ReportSummary from "../components/reportSummary"
+import { formatBatteryLife, formatRoundedHours } from "../context"
+import type { ShareDeckTable } from "../context"
+import { formatReportUnit, reportSections } from "../reportDetails"
 
 type SteamOSSettings = {
 	fps_cap?: string | number | null
@@ -25,6 +26,10 @@ type SteamDeckProfile = SteamOSSettings & ReviewSettings & { device?: string | n
 
 export type SDHQReport = {
 	link: string
+	date_gmt?: string
+	date?: string
+	modified_gmt?: string
+	modified?: string
 	excerpt: {
 		rendered: string
 	}
@@ -54,120 +59,134 @@ function hasValue(value: unknown) {
 	return value != null && value !== ""
 }
 
-function ratingLabel(report: SDHQReport) {
-	const rating = report.acf?.sdhq_rating
-	return hasValue(rating) ? `${rating}★` : ""
-}
-
 export function SDHQReportElement({ report }: { report: SDHQReport }) {
 	const profile = getSteamDeckProfile(report)
 	const battery = profile?.projected_battery_usage_and_temperature
-	const title = [ratingLabel(report), profile?.fps_cap, battery?.gameplay_time, battery?.wattage]
-		.filter(hasValue).join(" | ")
-	const steamOS = profile && getSteamosTable(profile)
-	const gameTables = profile?.game_settings ? getGameSettingsTables(profile.game_settings) : []
+	const rating = String(report.acf?.sdhq_rating ?? "").trim()
+	const score = Number(rating)
+	const tables: ShareDeckTable[] = [
+		{ title: reportSections.system, rows: [{ label: "Device", value: profile?.device?.trim() }] },
+		{ title: reportSections.gameProperties, rows: [{ label: "Proton version", value: profile?.proton_version?.trim() }] },
+		getGameSettingsTable(profile?.game_settings),
+		...(profile ? [getSteamosTable(profile)] : []),
+		{
+			title: reportSections.performance,
+			rows: [{ label: "Overall rating", value: rating && score >= 0 && score <= 5 ? `${rating} / 5` : rating }],
+		},
+		{
+			title: reportSections.battery,
+			rows: [
+				{ label: "Battery life", value: formatGameplayTime(battery?.gameplay_time, true) },
+				{ label: "Power draw", value: formatWattage(battery?.wattage) },
+			],
+		},
+	].map(table => ({ ...table, rows: table.rows.filter(row => hasValue(row.value)) }))
 
 	return (
-		<>
-			<PanelSection>
-				<ReportText text={title || "SteamDeckHQ Review"} />
-			</PanelSection>
-			{steamOS && steamOS.rows.length > 0 && <Table tableObject={steamOS} />}
-			{gameTables.map((table, index) => table.rows.length > 0 ? (
-				<Table key={index} tableObject={table} />
-			) : (
-				<PanelSection key={index}>
-					<ReportText text={table.title} />
-				</PanelSection>
-			))}
-			<PanelSection>
-				<ReportText text={removeHTMLTags(report.excerpt.rendered).replaceAll("[…]", "…")} />
-			</PanelSection>
-		</>
+		<ReportElement report={{
+			tables,
+			note: htmlToReportText(report.excerpt?.rendered).replaceAll("[…]", "…"),
+		}} />
 	)
+}
+
+function formatGameplayTime(value?: string | null, exact = false) {
+	const duration = value?.trim()
+	const match = duration?.match(/^(~\s*|around\s+)?(\d+(?:\.\d+)?)(?:\s*[-–—]\s*(\d+(?:\.\d+)?))?\s*(h|hrs?|hours?|m|mins?|minutes?)$/i)
+	if (!match) return duration
+
+	const [, approximate, start, end, unit] = match
+	const inHours = /^h/i.test(unit)
+	if (end !== undefined) return `${approximate ? "~" : ""}${start}–${end} ${inHours ? "h" : "min"}`
+
+	const minutes = Number(start) * (inHours ? 60 : 1)
+	if (exact) {
+		const formatted = formatBatteryLife(minutes)
+		return formatted ? `${approximate ? "~" : ""}${formatted}` : duration
+	}
+
+	const rounded = formatRoundedHours(minutes)
+	return rounded && approximate && !rounded.startsWith("<") ? `~${rounded}` : rounded
+}
+
+function formatWattage(value?: string | null) {
+	const power = value?.trim()
+	const match = power?.match(/^(~\s*|around\s+)?(\d+(?:\.\d+)?)\s*(?:W?\s*[-–—]\s*(\d+(?:\.\d+)?)\s*)?W$/i)
+	if (!match) return power
+
+	const [, approximate, start, end] = match
+	const amount = end === undefined ? start : `${start}–${end}`
+	return `${approximate ? "~" : ""}${amount} W`
 }
 
 export function SDHQHeader({ report }: { report: SDHQReport }) {
 	const profile = getSteamDeckProfile(report)
 	const battery = profile?.projected_battery_usage_and_temperature
-	const fps = profile?.fps_cap
-	const summary = [battery?.wattage, hasValue(fps) ? `${fps} fps` : "", battery?.gameplay_time]
-		.filter(hasValue).join(" | ")
-	const rating = ratingLabel(report)
+	const fps = String(profile?.fps_cap ?? "").trim().replace(/\s*fps$/i, "")
 
-	if (!summary) return <>{rating || "View review"}</>
 	return (
-		<React.Fragment>
-			{rating && `${rating} | `}<small>{summary}</small>
-		</React.Fragment>
+		<ReportSummary
+			fps={/\d/.test(fps) ? `${fps} FPS` : undefined}
+			battery={formatGameplayTime(battery?.gameplay_time)}
+			power={formatWattage(battery?.wattage)}
+		/>
 	)
 }
 
 function getSteamosTable(settings: SteamDeckProfile): ShareDeckTable {
+	const limit = String(settings.fps_cap ?? "").trim()
 	return {
-		title: "SteamOS Settings",
+		title: reportSections.steamos,
 		rows: [
 			{
-				label: "FPS Limit",
-				value: settings.fps_cap,
+				label: "Frame-rate limit",
+				value: /^(?:∞|infinity|unlimited|uncapped)$/i.test(limit) ? "Uncapped" : formatReportUnit(limit, "FPS"),
 			},
 			{
-				label: "Refresh Rate",
-				value: settings.fps_refresh_rate,
+				label: "Screen refresh rate",
+				value: formatReportUnit(settings.fps_refresh_rate, "Hz"),
 			},
 			{
-				label: "Half-Rate Shading",
+				label: "Half-rate shading",
 				value: settings.half_rate_shading == null ? null : settings.half_rate_shading ? "Yes" : "No",
 			},
 			{
-				label: "TDP Limit",
-				value: settings.tdp_limit,
+				label: "TDP limit",
+				value: formatReportUnit(settings.tdp_limit, "W"),
 			},
 			{
-				label: "Scaling Filter",
-				value: settings.scaling_filter,
+				label: "Scaling filter",
+				value: settings.scaling_filter?.trim(),
 			},
 			{
-				label: "GPU Clock",
-				value: settings.gpu_clock_frequency,
+				label: "GPU clock",
+				value: formatReportUnit(settings.gpu_clock_frequency, "MHz"),
 			},
-			{
-				label: "Proton Version",
-				value: settings.proton_version,
-			},
-		].filter(row => hasValue(row.value)),
+		],
 	}
 }
 
-function removeHTMLTags(html: string) {
-	var tempDivElement = document.createElement("div")
-
-	tempDivElement.innerHTML = html
-
-	return tempDivElement.textContent || tempDivElement.innerText || ""
+function htmlToReportText(html?: string | null) {
+	if (!html) return ""
+	const template = document.createElement("template")
+	template.innerHTML = html
+	for (const node of template.content.querySelectorAll("script, style")) node.remove()
+	for (const node of template.content.querySelectorAll("br, hr")) node.replaceWith("\n")
+	for (const node of template.content.querySelectorAll("p, div, li, pre, blockquote, tr, h1, h2, h3, h4, h5, h6")) {
+		node.before("\n")
+		node.after("\n")
+	}
+	return (template.content.textContent ?? "").replace(/\n(?:[ \t]*\n){2,}/g, "\n\n").trim()
 }
 
-function getGameSettingsTables(html: string): ShareDeckTable[] {
-	const lines = removeHTMLTags(html).split("\n").map(line => line.trim()).filter(Boolean)
-	if (lines.length === 0) return []
-
-	let result = []
-	let currentTable: ShareDeckTable = { title: "Game Settings", rows: [] }
-	for (const line of lines) {
-		const [label, ...valueParts] = line.split(":")
-		const value = valueParts.join(":").trim()
-		if (!value) {
-			if (
-				currentTable.title !== "Game Settings" ||
-				currentTable.rows.length > 0
-			) {
-				result.push(Object.assign({}, currentTable))
-			}
-			currentTable = { title: `Game Settings - ${label}`, rows: [] }
-		} else {
-			currentTable.rows.push({ label, value })
-		}
-	}
-	result.push(currentTable)
-	return result
+function getGameSettingsTable(html?: string | null): ShareDeckTable {
+	const lines = htmlToReportText(html).split("\n").map(line => line.trim()).filter(Boolean)
+	const isUnchanged = (line: string) => /^no changes needed[.!]?$/i.test(line)
+	const rows = lines.filter(line => !isUnchanged(line)).map(line => {
+		const setting = /^(?!https?:\/\/)([^:]+):\s*(\S.*)$/i.exec(line)
+		return setting
+			? { label: setting[1].trim(), value: setting[2] }
+			: { label: "", value: line, fullWidth: true }
+	})
+	return { title: reportSections.graphics, rows, unchanged: lines.some(isUnchanged) }
 }
