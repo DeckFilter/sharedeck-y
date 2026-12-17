@@ -35,25 +35,21 @@ DeckSettings currently supports browsing reports for any steam games in your Ste
 
 ### Game/Report Selection
 
-Games List             |  Reports List
-:-------------------------:|:-------------------------:
-![](screenshots/001_games_list.png)  |  ![](screenshots/002_reports_list.png)
+| | |
+| :---: | :---: |
+| ![](screenshots/001_games_list.png) | ![](screenshots/002_reports_list.png) |
 
 ### View Reports/Settings
 
-ShareDeck             |  SteamDeckHQ
-:-------------------------:|:-------------------------:
-![](screenshots/003_sharedeck_report.png)  |  ![](screenshots/004_sdhq_report.png)
+| | |
+| :---: | :---: |
+| ![](screenshots/003_sharedeck_report.png) | ![](screenshots/004_sdhq_report.png) |
 
-### Notifications
+### Notifications and Settings
 
-ShareDeck             |  SteamDeckHQ
-:-------------------------:|:-------------------------:
-![](screenshots/005_sharedeck_toast.png)  |  ![](screenshots/006_sdhq_toast.png)
-
-### Settings
-
-![](screenshots/007_settings.png)
+| | |
+| :---: | :---: |
+| ![](screenshots/005_report_toast.png) | ![](screenshots/007_settings.png) |
 
 ## Planned Features
 
