@@ -16,6 +16,19 @@ Built with [Decky Plugin Loader](https://github.com/SteamDeckHomebrew/PluginLoad
 > [!IMPORTANT]  
 > This is a fork of @davocarli's [DeckSettings](https://github.com/davocarli/sharedeck-y) plugin with updates to support the latest versions of Decky.
 
+## Manual installation in Decky
+
+1. Switch to Desktop Mode on your Steam Deck and open a web browser.
+2. Go to the [latest DeckSettings release](https://github.com/DeckFilter/sharedeck-y/releases/latest). Under **Assets**, download `sharedeck-y-<version>.zip` and save it in **Downloads**.
+3. Return to Gaming Mode. Open Quick Access (`…`), select **Decky**, and open the settings gear.
+4. In **General**, turn on **Developer mode**.
+5. Open the **Developer** tab and select **Browse** under **Install Plugin from ZIP File**.
+6. Select the ZIP you downloaded and follow Decky's prompts to install it.
+
+You can also install from a URL. Copy the download link for the ZIP asset, paste it into **Install Plugin from URL** in the **Developer** tab, and select **Install**.
+
+Check the installed version under **Decky Settings** → **Plugins**. If **DeckSettings** still shows the previous version, open its menu and select **Reload**.
+
 ## Current Features
 
 DeckSettings currently supports browsing reports for any steam games in your Steam Library.
